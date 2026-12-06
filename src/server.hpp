@@ -38,7 +38,9 @@ public:
 	// exposed for tests
 	json completion(const Doc &d, int line, int col);
 	json hover(const Doc &d, int line, int col);
+	json completionItems(const Doc &d, int line, int col);
 	json signatureHelp(const Doc &d, int line, int col);
+	json inlayHints(const Doc &d, int fromLine, int toLine);
 	json definition(const Doc &d, int line, int col);
 	json documentSymbols(const Doc &d);
 	json references(const Doc &d, int line, int col);

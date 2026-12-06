@@ -23,6 +23,10 @@ struct Sym {
 	bool isEnum = false;
 };
 
+// Parameters of a function defined in the file, or of a builtin from its signature text
+Callable symCallable(const Sym &s);
+Callable builtinCallable(const BuiltinFn &b);
+
 struct Import {
 	std::string module;            // module name, or file path when isFile
 	bool isFile = false, star = false;
@@ -58,7 +62,8 @@ struct Doc {
 
 // What a chain such as `Raylib.Vector2.add` stands for.
 struct Target {
-	enum Kind { None, ModuleT, ClassRef, ObjectT, EnumT, FunctionT, ValueT, EnumMemberT, FieldT, LocalSymT, BuiltinFnT, KeywordT } kind = None;
+	enum Kind { None, ModuleT, ClassRef, ObjectT, EnumT, FunctionT, ValueT, EnumMemberT, FieldT, LocalSymT, BuiltinFnT, KeywordT, PrimT } kind = None;
+	// PrimT: a value of a plain type (int, float, str, bool, list[Vector2], ...) named in `name`
 	const Module *mod = nullptr;
 	const ClassDef *cls = nullptr;   // library class (ClassRef / ObjectT)
 	const EnumDef *en = nullptr;
@@ -84,11 +89,29 @@ public:
 	const Callable *callable(const Target &t, Callable &storage) const;
 	// Library modules visible at the offset (by import statements).
 	std::vector<const Module *> importedModules(int offset) const;
+	// Type of the expression in code tokens [start, end] (end < 0: up to the end of the expression).
+	Target exprType(int start, int end = -1, int depth = 0) const;
+	// Type named by a type text: "Window", "Raylib.Window", "list[Vector2]", "int", "Color | None"; null-safe module
+	Target typeFromText(const std::string &text, const Module *ctx) const;
+	// Short name of a type for display ("Window", "list[int]"); empty when unknown
+	std::string typeName(const Target &t) const;
+	// Last token index of the expression starting at start; first token of the postfix expression ending at idx
+	int exprEnd(int start) const;
+	int exprStartBefore(int idx) const;
+	// Index of the bracket matching the one at idx (forward for ( [ {, backward for ) ] }); -1 if none
+	int matching(int idx) const;
+	// What the callee name at idx (an identifier before "(") stands for, also after calls: a.b().c
+	Target calleeAt(int idx) const;
+	// The type a call of `callee` produces
+	Target callOf(const Target &callee, int depth) const;
 
 private:
 	Target member(const Target &base, const std::string &name) const;
 	const Module *moduleFor(const std::string &name) const;
+public:
 	Target typeOfVariable(const std::string &name, int tokIdx, int depth) const;
+
+private:
 	const Library &lib;
 	const Doc &doc;
 };

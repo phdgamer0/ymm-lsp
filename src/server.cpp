@@ -209,23 +209,52 @@ static json snippet(const std::string &label, const std::string &text, const std
 	return j;
 }
 
+// "name(${1:a}, ${2:b})$0": the required parameters to fill in, Tab moving to the next one
+static std::string callSnippet(const std::string &name, const Callable &c) {
+	auto esc = [](const std::string &x) {
+		std::string o;
+		for (char ch : x) {
+			if (ch == '$' || ch == '}' || ch == '\\') o += '\\';
+			o += ch;
+		}
+		return o;
+	};
+	std::string s = esc(name) + "(";
+	int n = 0;
+	for (auto &p : c.params) {
+		if (p.optional || p.variadic) break;
+		if (n) s += ", ";
+		s += "${" + std::to_string(++n) + ":" + esc(p.name) + "}";
+	}
+	if (n == 0 && !c.params.empty()) return esc(name) + "($0)";
+	return s + ")$0";
+}
+static json callItem(const std::string &label, int kind, const std::string &detail, const std::string &doc, const Callable &c) {
+	json j = item(label, kind, detail, doc);
+	j["insertText"] = callSnippet(label, c);
+	j["insertTextFormat"] = 2;
+	return j;
+}
+static Callable noParams;
+
 static void addMembers(json &out, const Target &t, const Doc &d) {
 	auto add = [&](json j) { out.push_back(std::move(j)); };
 	switch (t.kind) {
 	case Target::ModuleT:
-		for (auto &f : t.mod->functions) add(item(f.name, KFunction, f.label(), f.doc));
+		for (auto &f : t.mod->functions) add(callItem(f.name, KFunction, f.label(), f.doc, f));
 		for (auto &v : t.mod->values) add(item(v.name, KConstant, v.type, v.doc));
 		for (auto &e : t.mod->enums) add(item(e.name, KEnum, "enum", e.doc));
-		for (auto &c : t.mod->classes) add(item(c.name, KClass, "class", c.doc));
+		for (auto &c : t.mod->classes) add(c.hasCtor ? callItem(c.name, KClass, c.ctor.label(), c.doc, c.ctor) : item(c.name, KClass, "class", c.doc));
 		break;
 	case Target::ClassRef:
 		if (t.cls) {
-			for (auto &f : t.cls->statics) add(item(f.name, KFunction, f.label(), f.doc));
+			for (auto &f : t.cls->statics) add(callItem(f.name, KFunction, f.label(), f.doc, f));
 			for (auto &v : t.cls->constants) add(item(v.name, KConstant, v.type, v.doc));
 		} else if (t.localClass >= 0) {
 			for (auto &s : d.syms)
 				if (s.owner == t.localClass && s.kind != SymKind::Param)
-					add(item(s.name, s.kind == SymKind::Method ? KMethod : s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
+					add(s.kind == SymKind::Method ? callItem(s.name, KMethod, s.detail, "", symCallable(s))
+					                              : item(s.name, s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
 		}
 		break;
 	case Target::EnumT:
@@ -237,7 +266,7 @@ static void addMembers(json &out, const Target &t, const Doc &d) {
 			std::set<std::string> seen;
 			for (int depth = 0; c && depth < 8; depth++) {
 				for (auto &f : c->methods)
-					if (seen.insert(f.name).second) add(item(f.name, KMethod, f.label(), f.doc));
+					if (seen.insert(f.name).second) add(callItem(f.name, KMethod, f.label(), f.doc, f));
 				for (auto &f : c->fields)
 					if (seen.insert(f).second) add(item(f, KField, c->name));
 				c = (c->parent.empty() || !t.mod) ? nullptr : t.mod->cls(c->parent);
@@ -248,7 +277,8 @@ static void addMembers(json &out, const Target &t, const Doc &d) {
 			for (int depth = 0; cls >= 0 && depth < 8; depth++) {
 				for (auto &s : d.syms)
 					if (s.owner == cls && s.kind != SymKind::Param && seen.insert(s.name).second)
-						add(item(s.name, s.kind == SymKind::Method ? KMethod : s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
+						add(s.kind == SymKind::Method ? callItem(s.name, KMethod, s.detail, "", symCallable(s))
+						                              : item(s.name, s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
 				cls = d.findClass(d.syms[cls].parent);
 			}
 		}
@@ -257,7 +287,7 @@ static void addMembers(json &out, const Target &t, const Doc &d) {
 	}
 }
 
-json Server::completion(const Doc &d, int line, int col16) {
+json Server::completionItems(const Doc &d, int line, int col16) {
 	json out = json::array();
 	int off = d.toOffset(line, col16);
 	int at = d.allTokenAt(off - 1 >= 0 ? off - 1 : 0);
@@ -271,9 +301,14 @@ json Server::completion(const Doc &d, int line, int col16) {
 	int prev = d.tokenBefore(ws);
 	Resolver r(lib_, d);
 
-	if (prev >= 1 && d.code[prev].is(".") && d.code[prev - 1].kind == Tok::Ident && d.code[prev].end == ws) {
-		auto chain = r.chainEndingAt(prev - 1);
-		Target t = r.resolve(chain, prev - 1);
+	if (prev >= 1 && d.code[prev].is(".") && d.code[prev].end == ws) {
+		int b = prev - 1;
+		Target t;
+		if (d.code[b].kind == Tok::Ident) t = r.resolve(r.chainEndingAt(b), b);
+		if (t.kind == Target::None || t.kind == Target::LocalSymT) { // a call, an index, an annotated or inferred variable
+			Target e = r.exprType(r.exprStartBefore(b), b);
+			if (e.kind != Target::None) t = e;
+		}
 		addMembers(out, t, d);
 		return out;
 	}
@@ -297,7 +332,8 @@ json Server::completion(const Doc &d, int line, int col16) {
 		if (!visible && fn >= 0 && s.owner == fn) visible = true;
 		if (!visible) continue;
 		int k = s.kind == SymKind::Function ? KFunction : s.kind == SymKind::Class ? KClass : KVariable;
-		add(item(s.name, k, s.detail));
+		if (k == KFunction) add(callItem(s.name, k, s.detail, "", symCallable(s)));
+		else add(item(s.name, k, s.detail));
 	}
 	if (fn >= 0 && d.syms[fn].kind == SymKind::Method) add(item("self", KVariable, "the object"));
 	for (auto *m : r.importedModules(off)) add(item(m->name, KModule, "module", m->doc));
@@ -322,7 +358,21 @@ json Server::completion(const Doc &d, int line, int col16) {
 	add(snippet("try", "try: {\n\t$1\n} catch ${2:Error} as ${3:e} do: {\n\t$0\n}", "try / catch"));
 	add(snippet("main", "define function main(): {\n\t$0\n}", "program entry point"));
 	for (auto &k : lib_.keywords()) add(item(k, KKeyword));
-	for (auto &b : lib_.builtinFns()) add(item(b.name, KFunction, b.sig, b.doc));
+	for (auto &b : lib_.builtinFns()) add(callItem(b.name, KFunction, b.sig, b.doc, builtinCallable(b)));
+	return out;
+}
+
+json Server::completion(const Doc &d, int line, int col16) {
+	json out = completionItems(d, line, col16);
+	// a "(" already after the word: insert the name only
+	size_t we = d.toOffset(line, col16);
+	while (we < d.text.size() && isIdChar(d.text[we])) we++;
+	if (we < d.text.size() && d.text[we] == '(')
+		for (auto &j : out)
+			if (j.contains("insertText") && j["kind"] != KSnippet) {
+				j.erase("insertText");
+				j.erase("insertTextFormat");
+			}
 	return out;
 }
 
@@ -441,8 +491,7 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 	}
 	if (open < 1 || d.code[open - 1].kind != Tok::Ident) return nullptr;
 	Resolver r(lib_, d);
-	auto chain = r.chainEndingAt(open - 1);
-	Target t = r.resolve(chain, open - 1);
+	Target t = r.calleeAt(open - 1);
 	std::string label, docText;
 	std::vector<std::pair<int, int>> offs;
 	Callable storage;
@@ -463,6 +512,63 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 	json sig = {{"label", label}, {"parameters", params}};
 	if (!docText.empty()) sig["documentation"] = {{"kind", "markdown"}, {"value", docText}};
 	return {{"signatures", json::array({sig})}, {"activeSignature", 0}, {"activeParameter", active}};
+}
+
+// ---- inlay hints: ": Type" after variables, "name:" before arguments -----------------------------
+
+json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
+	json out = json::array();
+	Resolver r(lib_, d);
+	auto &c = d.code;
+	auto pos = [&](int line, int byteCol) { return json{{"line", line}, {"character", d.utf16Col(line, byteCol)}}; };
+	int n = (int)c.size();
+	for (int i = 0; i < n; i++) {
+		if (c[i].line < fromLine || c[i].line > toLine) continue;
+		// let name = ...   for name in ...
+		if ((c[i].is("let") || c[i].is("for")) && i + 2 < n) {
+			int v = i + 1;
+			if (c[v].is("const")) v++;
+			if (v + 1 < n && c[v].kind == Tok::Ident && (c[i].is("let") ? c[v + 1].is("=") : c[v + 1].is("in"))) {
+				std::string tn = r.typeName(r.typeOfVariable(c[v].text, v, 0));
+				if (!tn.empty())
+					out.push_back({{"position", pos(c[v].endLine, c[v].endCol)}, {"label", ": " + tn}, {"kind", 1}, {"paddingLeft", false}});
+			}
+		}
+		// f(a, b): parameter names
+		if (c[i].is("(") && i > 0 && c[i - 1].kind == Tok::Ident && c[i - 1].end == c[i].offset && !(i > 1 && c[i - 2].is("function"))) {
+			int m = r.matching(i);
+			if (m < 0 || m == i + 1) continue;
+			Target t = r.calleeAt(i - 1);
+			if (t.kind == Target::None || t.kind == Target::KeywordT) continue;
+			Callable storage;
+			const Callable *cc = r.callable(t, storage);
+			if (!cc || cc->params.empty()) continue;
+			if (t.kind == Target::BuiltinFnT && cc->params.size() == 1) continue; // print(x), length(x): the name says it
+			std::vector<int> starts{i + 1};
+			for (int k = i + 1, depth = 0; k < m; k++) {
+				if (c[k].kind != Tok::Punct) continue;
+				if (c[k].is("(") || c[k].is("[") || c[k].is("{")) depth++;
+				else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) depth--;
+				else if (c[k].is(",") && depth == 0 && k + 1 < m) starts.push_back(k + 1);
+			}
+			auto &ps = cc->params;
+			for (size_t a = 0; a < starts.size(); a++) {
+				size_t pi = a < ps.size() ? a : ps.size() - 1;
+				if (a >= ps.size() && !ps.back().variadic) break;
+				auto &p = ps[pi];
+				if (p.name.empty() || (p.variadic && a != pi)) continue; // *name: once, at its first argument
+				int s0 = starts[a];
+				int e0 = a + 1 < starts.size() ? starts[a + 1] - 2 : m - 1;
+				std::string pn = p.name;
+				if (!pn.empty() && pn[0] == '@') pn = pn.substr(1);
+				if (s0 == e0 && c[s0].text == pn) continue;                                     // f(width) for width:
+				if (c[s0].kind == Tok::Ident && s0 + 1 <= e0 && c[s0 + 1].is("=")) continue; // name = value
+				if (c[s0].is("@") && s0 + 1 == e0 && c[e0].text == pn) continue;
+				out.push_back({{"position", pos(c[s0].line, c[s0].col)}, {"label", pn + ":"}, {"kind", 2}, {"paddingRight", true}});
+			}
+		}
+	}
+	return out;
 }
 
 // ---- definition, references, symbols --------------------------------------------------------------
@@ -648,6 +754,7 @@ void Server::handle(const json &msg) {
 				{"completionProvider", {{"triggerCharacters", json::array({"."})}, {"resolveProvider", false}}},
 				{"hoverProvider", true},
 				{"signatureHelpProvider", {{"triggerCharacters", json::array({"(", ","})}}},
+				{"inlayHintProvider", true},
 				{"definitionProvider", true}, {"referencesProvider", true}, {"documentHighlightProvider", true},
 				{"documentSymbolProvider", true}, {"workspaceSymbolProvider", true}};
 			reply(id, {{"capabilities", caps}, {"serverInfo", {{"name", "ymm-lsp"}, {"version", "0.1.0"}}}});
@@ -703,6 +810,10 @@ void Server::handle(const json &msg) {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return completion(d, l, c); }));
 		} else if (method == "textDocument/hover") {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return hover(d, l, c); }));
+		} else if (method == "textDocument/inlayHint") {
+			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+			auto &rg = params["range"];
+			reply(id, d ? inlayHints(*d, rg["start"]["line"].get<int>(), rg["end"]["line"].get<int>()) : json::array());
 		} else if (method == "textDocument/signatureHelp") {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return signatureHelp(d, l, c); }));
 		} else if (method == "textDocument/definition") {

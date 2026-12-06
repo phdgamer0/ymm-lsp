@@ -158,6 +158,33 @@ check(any(s["name"] == "helper" for s in ws), "workspace symbols")
 refs = request("textDocument/references", dict(td("ray.ymm", 16, 5), context={"includeDeclaration": True}))["result"]
 check(len(refs) == 2, "find references in the file")
 
+# types through annotations, calls and loops; inlay hints; call snippets
+src2 = ('import Raylib\n'                                                  # 0
+        'define function mk(): {\n'                                       # 1
+        '   return Raylib.Vector2(1.0, 2.0)\n'                            # 2
+        '}\n'                                                             # 3
+        'define function main(): {\n'                                     # 4
+        '   let a: Raylib.Vector2 = mk()\n'                               # 5
+        '   a.\n'                                                         # 6
+        '   mk().\n'                                                      # 7
+        '   for p in [mk()] do: { p. }\n'                                 # 8
+        '   let n = 3\n'                                                  # 9
+        '   let w = Raylib.Vector2(1.0, 2.0)\n'                           # 10
+        '   w.add(a)\n'                                                   # 11
+        '}\n')
+open_doc("types.ymm", src2)
+check({"add", "x"} <= set(labels(request("textDocument/completion", td("types.ymm", 6, 5)))), "completion on an annotated variable")
+check({"add", "x"} <= set(labels(request("textDocument/completion", td("types.ymm", 7, 8)))), "completion on a call result")
+check({"add", "x"} <= set(labels(request("textDocument/completion", td("types.ymm", 8, 27)))), "completion on a for-loop variable")
+items = request("textDocument/completion", td("types.ymm", 6, 5))["result"]
+add_ = [i for i in items if i["label"] == "add"]
+check(add_ and add_[0].get("insertText") == "add(${1:v2})$0" and add_[0].get("insertTextFormat") == 2, "method completion fills in parameters as a snippet")
+check("inlayHintProvider" in caps, "initialize advertises inlay hints")
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("types.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 12, "character": 0}}})["result"]
+hl = {(h["position"]["line"], h["label"]) for h in hints}
+check({(9, ": int"), (10, ": Vector2"), (10, "x:"), (10, "y:"), (11, "v2:"), (8, ": Vector2")} <= hl, "inlay hints: variable types and parameter names (%s)" % sorted(hl))
+check(not any(l == 5 and lab.startswith(":") for l, lab in hl), "no type hint where the type is written")
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

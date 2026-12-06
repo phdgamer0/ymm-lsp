@@ -10,8 +10,12 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   blocks to LSP diagnostics with code, message and help lines. On type (400 ms debounce) or on save.
 - Completion: keywords, built-ins, snippets (`define function`, `define class`, `for`, `while`, `if`, `try`, ...),
   names in the file, imported modules, `Module.` members, `Module.Class.` statics/constants, `Module.Enum.` members,
-  and `obj.` members when the class is known from `let x = Module.Class(...)`, a factory returning the class, or a
-  local class (`self.` inside methods too). Fields come from a class doc text "fields a, b".
+  and `obj.` members when the type is known: `let x = Module.Class(...)`, `let x: Window = ...`, a parameter
+  `w: Window`, `for v in list`, a method or function result (also `a.b().`), a local function's `return`, a local
+  class (`self.` inside methods too). Fields come from a class doc text "fields a, b". Functions, methods and classes
+  are inserted as snippets with their required parameters (`draw_circle(${1:centerX}, ...)`; Tab goes to the next).
+- Inlay hints: the inferred type after `let name` and `for name` (`: Window`, `: list[int]`) and parameter names
+  before call arguments (`radius:`), left out where the argument is the parameter's name or a one-parameter built-in.
 - Hover (library items, built-ins, local definitions, diagnostic codes via `ymm explain`), signature help,
   go to definition (also `import "file.ymm"` and top-level names in other workspace files), find references /
   document highlight (by name, within the file), document symbols, workspace symbols (open + workspace `.ymm` files).
@@ -51,6 +55,6 @@ for filetype `ymm` (see `tests/nvim/init.lua`). Emacs (eglot): `(add-to-list 'eg
 
 ## Limits
 
-Analysis is token based, not a parser: type inference only follows `let x = <call>` initialisers; no rename, no
+Analysis is token based, not a parser: type inference follows initialisers, annotations, loops, calls and returns, not flow; no rename, no
 formatting, no semantic tokens. Full-document sync (incremental changes are accepted too). Imports of `.ymm` files are
 not followed for completion.
