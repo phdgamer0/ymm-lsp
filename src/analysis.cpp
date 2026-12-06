@@ -414,6 +414,12 @@ Target Resolver::member(const Target &base, const std::string &name) const {
 					t.doc = c->doc;
 					break;
 				}
+				// statics and constants are reachable through an object too (Keyboard().is_down(k))
+				if (auto *f = c->staticFn(name)) { t.kind = Target::FunctionT; t.fn = f; t.doc = f->doc; t.text = f->label(base.cls->name); break; }
+				bool hit = false;
+				for (auto &k : c->constants)
+					if (k.name == name) { t.kind = Target::ValueT; t.val = &k; t.doc = k.doc; t.text = base.cls->name + "." + k.name + (k.type.empty() ? "" : ": " + k.type); hit = true; break; }
+				if (hit) break;
 				c = (c->parent.empty() || !base.mod) ? nullptr : base.mod->cls(c->parent);
 			}
 		} else if (base.localClass >= 0) {

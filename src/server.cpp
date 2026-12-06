@@ -430,6 +430,10 @@ static void addMembers(json &out, const Target &t, const Doc &d) {
 					if (seen.insert(f.name).second) add(callItem(f.name, KMethod, f.label(), f.doc, f));
 				for (auto &f : c->fields)
 					if (seen.insert(f).second) add(item(f, KField, c->name));
+				for (auto &f : c->statics) // reachable through an object as well
+					if (seen.insert(f.name).second) add(callItem(f.name, KFunction, f.label(), f.doc, f));
+				for (auto &v : c->constants)
+					if (seen.insert(v.name).second) add(item(v.name, KConstant, v.type, v.doc));
 				c = (c->parent.empty() || !t.mod) ? nullptr : t.mod->cls(c->parent);
 			}
 		} else if (t.localClass >= 0) {

@@ -343,6 +343,11 @@ want = [(7, "argument 1 (pos_x) of Raylib.Window.draw_rectangle_lines must be in
 check(got == want or [g for g in got if g[0] != 12] == want, "argument types and counts checked in the editor (%s)" % got)
 check(not any(l == 11 for l, _ in got), "a float is accepted by int() | float()")
 
+# statics of a library class through an object
+src9 = 'import Raylib\ndefine function f(@keyboard: Keyboard): {\n   keyboard.\n}\n'
+open_doc("kb.ymm", src9)
+check({"is_down", "is_pressed"} <= set(labels(request("textDocument/completion", td("kb.ymm", 2, 12)))), "completion lists a class's statics on an object (Keyboard)")
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)
