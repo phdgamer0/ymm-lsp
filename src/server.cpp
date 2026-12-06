@@ -529,7 +529,8 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 		if ((c[i].is("let") || c[i].is("for")) && i + 2 < n) {
 			int v = i + 1;
 			if (c[v].is("const")) v++;
-			if (v + 1 < n && c[v].kind == Tok::Ident && (c[i].is("let") ? c[v + 1].is("=") : c[v + 1].is("in"))) {
+			bool walrus = v + 2 < n && c[v + 1].is(":") && c[v + 2].is("=") && c[v + 1].end == c[v + 2].offset; // let x := ...
+			if (v + 1 < n && c[v].kind == Tok::Ident && (c[i].is("let") ? (c[v + 1].is("=") || walrus) : c[v + 1].is("in"))) {
 				std::string tn = r.typeName(r.typeOfVariable(c[v].text, v, 0));
 				if (!tn.empty())
 					out.push_back({{"position", pos(c[v].endLine, c[v].endCol)}, {"label", ": " + tn}, {"kind", 1}, {"paddingLeft", false}});

@@ -218,6 +218,27 @@ check(ed and ed[0]["newText"] == want4.replace("    ", "   ").replace("}\n\n\nle
 ed = request("textDocument/rangeFormatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "range": {"start": {"line": 4, "character": 0}, "end": {"line": 5, "character": 0}}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
 check(ed and ed[0]["newText"].split("\n")[4] == "            return b" and ed[0]["newText"].split("\n")[3] == "if a: {", "range formatting touches only its lines")
 
+# parameters with @ / @const in front and a default in parentheses after the type
+src4 = ('import Raylib\n'
+        'define function draw(@win: Window, @const c: Color(Raylib.Color.ORANGE)): {\n'
+        '   win.\n'
+        '   c.\n'
+        '   let s := "x"\n'
+        '}\n'
+        'define function main(): {\n'
+        '   draw(Raylib.Window(1, 1, "t"))\n'
+        '   dra\n'
+        '}\n')
+open_doc("params.ymm", src4)
+check({"draw_circle", "should_close"} <= set(labels(request("textDocument/completion", td("params.ymm", 2, 7)))), "completion on a parameter `@win: Window`")
+check({"r", "g"} <= set(labels(request("textDocument/completion", td("params.ymm", 3, 5)))), "completion on a parameter `@const c: Color(default)`")
+items = request("textDocument/completion", td("params.ymm", 8, 6))["result"]
+dr = [i for i in items if i["label"] == "draw"]
+check(dr and dr[0].get("insertText") == "draw(${1:win})$0", "a parameter with a default is optional in the snippet (%s)" % (dr and dr[0].get("insertText")))
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("params.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 9, "character": 0}}})["result"]
+hl = {(h["position"]["line"], h["label"]) for h in hints}
+check((4, ": str") in hl and (7, "win:") in hl, "inlay hints after `:=` and with @ parameter names (%s)" % sorted(hl))
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

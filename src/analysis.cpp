@@ -584,7 +584,11 @@ Target Resolver::callOf(const Target &callee, int depth) const {
 		if ((s.kind != SymKind::Function && s.kind != SymKind::Method) || s.bodyOpen < 0 || s.bodyClose < 0) return none;
 		// a declared return type "): Type: {" or the first `return expr` of the body
 		for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 6; i--)
-			if (doc.code[i].is("->") && i + 1 < s.bodyOpen) return typeFromText(doc.code[i + 1].text, nullptr);
+			if (doc.code[i].is("->") && i + 1 < s.bodyOpen) {
+				std::string ty; // -> Type, -> Module.Type, -> bool(false)
+				for (int k = i + 1; k < s.bodyOpen && (doc.code[k].kind == Tok::Ident || doc.code[k].is(".")); k++) ty += doc.code[k].text;
+				return typeFromText(ty, nullptr);
+			}
 		for (int i = s.bodyOpen + 1; i < s.bodyClose; i++)
 			if (doc.code[i].is("return") && i + 1 < s.bodyClose && doc.code[i + 1].line == doc.code[i].line) {
 				Target r = exprType(i + 1, -1, depth + 1);
@@ -691,15 +695,27 @@ Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) 
 		if (i > 0 && c[i - 1].is(".")) continue;
 		int e = i + 1;
 		if (e >= (int)c.size()) continue;
-		bool isLet = i > 0 && c[i - 1].is("let");
-		// let name: Type = ...   (and parameters `name: Type`)
-		if (c[e].is(":") && (isLet || (i > 0 && (c[i - 1].is("(") || c[i - 1].is(","))))) {
+		// modifiers before the name: let const x, let private const x, (@x: T, @const y: T, $z)
+		int b = i - 1;
+		while (b >= 0 && (c[b].is("@") || c[b].is("$") || c[b].is("const") || c[b].is("private") || c[b].is("public") ||
+		                  c[b].is("protected") || c[b].is("cached")))
+			b--;
+		bool isLet = b >= 0 && c[b].is("let");
+		// let name: Type = ...   (and parameters `name: Type`, `name: Type(default)`)
+		if (c[e].is(":") && (isLet || (b >= 0 && (c[b].is("(") || c[b].is(","))))) {
 			std::string ty;
 			int k = e + 1;
-			while (k < (int)c.size() && !c[k].is("=") && !c[k].is(",") && !c[k].is(")") && c[k].line == c[e].line) ty += c[k++].text;
+			// Type, Module.Type, list[T]; a "(" after the type holds the default value
+			while (k < (int)c.size() && c[k].line == c[e].line && (c[k].kind == Tok::Ident || c[k].is(".") || c[k].is("|"))) ty += c[k++].text;
+			if (k < (int)c.size() && c[k].is("[")) {
+				int m = matching(k);
+				for (; m > 0 && k <= m; k++) ty += c[k].text;
+			}
+			while (k < (int)c.size() && c[k].is("?")) k++;
 			Target r = typeFromText(ty, nullptr);
 			if (r.kind != Target::None) return r;
 			if (k < (int)c.size() && c[k].is("=")) return exprType(k + 1, -1, depth + 1);
+			if (k < (int)c.size() && c[k].is(":") && c[k + 1 < (int)c.size() ? k + 1 : k].is("=")) return exprType(k + 2, -1, depth + 1); // :=
 			return none;
 		}
 		// for name in expr
@@ -822,8 +838,22 @@ Callable symCallable(const Sym &s) {
 		q.optional = eq != std::string::npos;
 		if (eq != std::string::npos) txt = txt.substr(0, eq);
 		size_t colon = txt.find(':');
-		if (colon != std::string::npos) q.type = trimP(txt.substr(colon + 1));
-		q.name = trimP(txt.substr(0, colon));
+		if (colon != std::string::npos) {
+			q.type = trimP(txt.substr(colon + 1));
+			size_t paren = q.type.find('('); // Type(default): an optional parameter
+			if (paren != std::string::npos) {
+				q.optional = true;
+				q.type = trimP(q.type.substr(0, paren));
+			}
+		}
+		// the name without @ / $ / const in front
+		std::string nm = trimP(txt.substr(0, colon));
+		for (bool again = true; again;) {
+			again = false;
+			while (!nm.empty() && (nm[0] == '@' || nm[0] == '$' || nm[0] == ' ')) { nm.erase(0, 1); again = true; }
+			if (nm.rfind("const ", 0) == 0) { nm.erase(0, 6); again = true; }
+		}
+		q.name = nm;
 		c.params.push_back(q);
 	}
 	return c;
