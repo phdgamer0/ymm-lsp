@@ -41,6 +41,8 @@ public:
 	json completionItems(const Doc &d, int line, int col);
 	json signatureHelp(const Doc &d, int line, int col);
 	json inlayHints(const Doc &d, int fromLine, int toLine);
+	json semanticTokens(const Doc &d);
+	json formatting(const Doc &d, const json &options, int fromLine, int toLine);
 	json definition(const Doc &d, int line, int col);
 	json documentSymbols(const Doc &d);
 	json references(const Doc &d, int line, int col);

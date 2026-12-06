@@ -185,6 +185,39 @@ hl = {(h["position"]["line"], h["label"]) for h in hints}
 check({(9, ": int"), (10, ": Vector2"), (10, "x:"), (10, "y:"), (11, "v2:"), (8, ": Vector2")} <= hl, "inlay hints: variable types and parameter names (%s)" % sorted(hl))
 check(not any(l == 5 and lab.startswith(":") for l, lab in hl), "no type hint where the type is written")
 
+# semantic tokens: module, class, method, enum member, parameter
+legend = caps["semanticTokensProvider"]["legend"]["tokenTypes"]
+src3 = ('import Raylib\n'
+        'define function go(w): {\n'
+        '   let win = Raylib.Window(800, 450, "x")\n'
+        '   win.draw_circle(1, 2, 3.0, Raylib.Color.RED)\n'
+        '   println(w)\n'
+        '}\n')
+open_doc("sem.ymm", src3)
+data = request("textDocument/semanticTokens/full", {"textDocument": {"uri": uri("sem.ymm")}})["result"]["data"]
+toks, l, ch = {}, 0, 0
+lines3 = src3.split("\n")
+for k in range(0, len(data), 5):
+    dl, dc, ln, ty = data[k:k + 4]
+    l += dl; ch = ch + dc if dl == 0 else dc
+    toks[(l, lines3[l][ch:ch + ln])] = legend[ty]
+check(toks.get((2, "Raylib")) == "namespace" and toks.get((2, "Window")) == "class" and toks.get((3, "draw_circle")) == "method"
+      and toks.get((3, "RED")) in ("enumMember", "property"), "semantic tokens: namespace, class, method (%s)" % toks)
+check(toks.get((4, "w")) == "parameter" and toks.get((4, "println")) == "function" and toks.get((1, "go")) == "function", "semantic tokens: parameter, functions")
+
+# formatting: indentation by brackets and #public:, settings from ymm.json
+proj = os.path.join(tmp, "proj"); os.makedirs(proj, exist_ok=True)
+messy = 'define class A: {\n#public:\ndefine function f(a,b): {\nif a: {\nreturn b   \n}\n}\n}\n\n\n\n\nlet s = "keep   ,x"\n'
+notify("textDocument/didOpen", {"textDocument": {"uri": "file://" + proj + "/f.ymm", "languageId": "ymm", "version": 1, "text": messy}})
+ed = request("textDocument/formatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
+want4 = 'define class A: {\n    #public:\n        define function f(a, b): {\n            if a: {\n                return b\n            }\n        }\n}\n\n\nlet s = "keep   ,x"\n'
+check(ed and ed[0]["newText"] == want4, "formatting with the editor's tab size")
+open(os.path.join(proj, "ymm.json"), "w").write('{"project": {"name": "p"}, "format": {"indent_size": 3, "max_blank_lines": 1}}')
+ed = request("textDocument/formatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
+check(ed and ed[0]["newText"] == want4.replace("    ", "   ").replace("}\n\n\nlet", "}\n\nlet"), "formatting reads indent_size and max_blank_lines from ymm.json")
+ed = request("textDocument/rangeFormatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "range": {"start": {"line": 4, "character": 0}, "end": {"line": 5, "character": 0}}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
+check(ed and ed[0]["newText"].split("\n")[4] == "            return b" and ed[0]["newText"].split("\n")[3] == "if a: {", "range formatting touches only its lines")
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

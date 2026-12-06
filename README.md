@@ -14,6 +14,17 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   `w: Window`, `for v in list`, a method or function result (also `a.b().`), a local function's `return`, a local
   class (`self.` inside methods too). Fields come from a class doc text "fields a, b". Functions, methods and classes
   are inserted as snippets with their required parameters (`draw_circle(${1:centerX}, ...)`; Tab goes to the next).
+- Semantic tokens: modules (`namespace`), classes, enums, enum members, functions, methods, properties, parameters
+  and variables, with `defaultLibrary` on library names, so editors color `Raylib.Window(...)` and `win.draw_circle`.
+- Formatting (whole document and range): indentation by `{ ( [` nesting, lines under `#public:` / `#private:` /
+  `#protected:` one level deeper, trailing whitespace, runs of blank lines, a space after commas (wider gaps kept),
+  final newline. Only whitespace changes; strings and comments are left alone. Settings come from the `"format"`
+  object of the nearest `ymm.json` at or above the file, else from the editor's tab size:
+
+  ```json
+  "format": { "indent_size": 4, "use_tabs": false, "max_blank_lines": 2, "trim_trailing_whitespace": true,
+              "insert_final_newline": true, "space_after_comma": true, "indent_sections": true }
+  ```
 - Inlay hints: the inferred type after `let name` and `for name` (`: Window`, `: list[int]`) and parameter names
   before call arguments (`radius:`), left out where the argument is the parameter's name or a one-parameter built-in.
 - Hover (library items, built-ins, local definitions, diagnostic codes via `ymm explain`), signature help,
@@ -55,6 +66,5 @@ for filetype `ymm` (see `tests/nvim/init.lua`). Emacs (eglot): `(add-to-list 'eg
 
 ## Limits
 
-Analysis is token based, not a parser: type inference follows initialisers, annotations, loops, calls and returns, not flow; no rename, no
-formatting, no semantic tokens. Full-document sync (incremental changes are accepted too). Imports of `.ymm` files are
+Analysis is token based, not a parser: type inference follows initialisers, annotations, loops, calls and returns, not flow; no rename. Full-document sync (incremental changes are accepted too). Imports of `.ymm` files are
 not followed for completion.

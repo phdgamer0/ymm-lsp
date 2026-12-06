@@ -1,4 +1,5 @@
 #include "server.hpp"
+#include "format.hpp"
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -571,6 +572,88 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 	return out;
 }
 
+// ---- semantic tokens: what each name is, so editors color namespaces, classes, methods, ... ------------
+
+enum { STNamespace, STClass, STEnum, STEnumMember, STFunction, STMethod, STProperty, STParameter, STVariable };
+enum { SMDeclaration = 1, SMReadonly = 2, SMDefaultLibrary = 4 };
+
+json Server::semanticTokens(const Doc &d) {
+	Resolver r(lib_, d);
+	auto &c = d.code;
+	std::set<std::string> keywords(lib_.keywords().begin(), lib_.keywords().end());
+	for (const char *k : {"self", "super", "obj", "true", "false", "None", "NoType"}) keywords.insert(k);
+	std::vector<int> data;
+	int pl = 0, pc = 0;
+	for (int i = 0; i < (int)c.size(); i++) {
+		auto &t = c[i];
+		if (t.kind != Tok::Ident || keywords.count(t.text)) continue;
+		bool afterDot = i > 0 && c[i - 1].is(".") && c[i - 1].end == t.offset;
+		bool called = i + 1 < (int)c.size() && c[i + 1].is("(");
+		Target tg = afterDot ? r.calleeAt(i) : r.resolve({t.text}, i);
+		int type = -1, mods = 0;
+		switch (tg.kind) {
+		case Target::ModuleT: type = STNamespace; mods = SMDefaultLibrary; break;
+		case Target::ClassRef: type = STClass; if (tg.cls) mods = SMDefaultLibrary; break;
+		case Target::EnumT: type = STEnum; mods = SMDefaultLibrary; break;
+		case Target::EnumMemberT: type = STEnumMember; mods = SMReadonly; break;
+		case Target::FunctionT: type = STFunction;
+			if (afterDot && i >= 2) { // Module.fn is a function, obj.fn and Class.fn a method
+				Target b = r.resolve(r.chainEndingAt(i - 2), i - 2);
+				type = b.kind == Target::ModuleT ? STFunction : STMethod;
+			}
+			mods = SMDefaultLibrary; break;
+		case Target::BuiltinFnT: type = STFunction; mods = SMDefaultLibrary; break;
+		case Target::FieldT: type = STProperty; break;
+		case Target::ValueT: type = afterDot ? STProperty : STVariable; mods = SMReadonly; break;
+		case Target::ObjectT: case Target::PrimT: type = STVariable; break;
+		case Target::LocalSymT: {
+			auto &s = d.syms[tg.localSym];
+			switch (s.kind) {
+			case SymKind::Function: type = STFunction; break;
+			case SymKind::Method: type = STMethod; break;
+			case SymKind::Class: type = s.isEnum ? STEnum : STClass; break;
+			case SymKind::Param: type = STParameter; break;
+			case SymKind::Variable: type = STVariable; break;
+			case SymKind::EnumMember: type = STEnumMember; mods = SMReadonly; break;
+			default: type = STProperty; break;
+			}
+			if (s.line == t.line && s.col == t.col) mods |= SMDeclaration;
+			break;
+		}
+		default:
+			if (afterDot) type = called ? STMethod : STProperty;
+		}
+		if (type == STVariable && !afterDot) { // a typed local: parameter or variable
+			int fn = d.enclosingFunction(t.offset);
+			for (auto &s : d.syms)
+				if (s.owner == fn && fn >= 0 && s.name == t.text && s.kind == SymKind::Param) { type = STParameter; break; }
+		}
+		if (type < 0) continue;
+		int line = t.line, col = d.utf16Col(t.line, t.col), len = d.utf16Col(t.line, t.endCol) - col;
+		data.insert(data.end(), {line - pl, line == pl ? col - pc : col, len, type, mods});
+		pl = line;
+		pc = col;
+	}
+	return {{"data", data}};
+}
+
+// ---- formatting: the "format" object of the nearest ymm.json, else the editor's tab settings ---------
+
+json Server::formatting(const Doc &d, const json &options, int fromLine, int toLine) {
+	FormatOptions o;
+	if (options.is_object()) {
+		if (options.contains("tabSize") && options["tabSize"].is_number_integer()) o.indentSize = std::max(1, options["tabSize"].get<int>());
+		if (options.contains("insertSpaces") && options["insertSpaces"].is_boolean()) o.useTabs = !options["insertSpaces"].get<bool>();
+	}
+	std::string path = uriToPath(d.uri);
+	if (!path.empty()) loadFormatOptions(fs::path(path).parent_path().string(), o);
+	else if (!folders_.empty()) loadFormatOptions(folders_[0], o);
+	std::string out = formatText(d.text, o, fromLine, toLine);
+	if (out == d.text) return json::array();
+	int last = (int)d.lineStarts.size() - 1;
+	return json::array({{{"range", range(d, 0, 0, last, d.lineLength(last))}, {"newText", out}}});
+}
+
 // ---- definition, references, symbols --------------------------------------------------------------
 
 static std::vector<const Doc *> noDocs;
@@ -755,6 +838,10 @@ void Server::handle(const json &msg) {
 				{"hoverProvider", true},
 				{"signatureHelpProvider", {{"triggerCharacters", json::array({"(", ","})}}},
 				{"inlayHintProvider", true},
+				{"semanticTokensProvider", {{"legend", {{"tokenTypes", json::array({"namespace", "class", "enum", "enumMember", "function", "method", "property", "parameter", "variable"})},
+				                                         {"tokenModifiers", json::array({"declaration", "readonly", "defaultLibrary"})}}},
+				                            {"full", true}}},
+				{"documentFormattingProvider", true}, {"documentRangeFormattingProvider", true},
 				{"definitionProvider", true}, {"referencesProvider", true}, {"documentHighlightProvider", true},
 				{"documentSymbolProvider", true}, {"workspaceSymbolProvider", true}};
 			reply(id, {{"capabilities", caps}, {"serverInfo", {{"name", "ymm-lsp"}, {"version", "0.1.0"}}}});
@@ -810,6 +897,18 @@ void Server::handle(const json &msg) {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return completion(d, l, c); }));
 		} else if (method == "textDocument/hover") {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return hover(d, l, c); }));
+		} else if (method == "textDocument/semanticTokens/full") {
+			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+			reply(id, d ? semanticTokens(*d) : json(nullptr));
+		} else if (method == "textDocument/formatting" || method == "textDocument/rangeFormatting") {
+			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+			int a = 0, b = INT_MAX;
+			if (params.contains("range")) {
+				a = params["range"]["start"]["line"].get<int>();
+				b = params["range"]["end"]["line"].get<int>();
+				if (params["range"]["end"]["character"].get<int>() == 0 && b > a) b--;
+			}
+			reply(id, d ? formatting(*d, params.value("options", json::object()), a, b) : json::array());
 		} else if (method == "textDocument/inlayHint") {
 			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
 			auto &rg = params["range"];

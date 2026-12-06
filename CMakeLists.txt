@@ -13,7 +13,7 @@ file(WRITE ${CMAKE_BINARY_DIR}/builtins_data.cpp
   "namespace ymm { extern const char *kBuiltinsJson; const char *kBuiltinsJson = R\"BJSON(${BUILTINS_JSON})BJSON\"; }\n")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/builtins.json)
 
-add_library(ymmlsp STATIC src/tokenizer.cpp src/library.cpp src/diagnostics.cpp src/analysis.cpp src/server.cpp
+add_library(ymmlsp STATIC src/tokenizer.cpp src/library.cpp src/diagnostics.cpp src/analysis.cpp src/format.cpp src/server.cpp
   ${CMAKE_BINARY_DIR}/builtins_data.cpp)
 target_include_directories(ymmlsp PUBLIC third_party src)
 target_compile_options(ymmlsp PRIVATE -Wall -Wextra)
