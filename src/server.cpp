@@ -312,8 +312,7 @@ json Server::completion(const Doc &d, int line, int col16) {
 		for (auto &j : members)
 			if (im.star || std::find(im.names.begin(), im.names.end(), j["label"].get<std::string>()) != im.names.end()) add(j);
 	}
-	for (auto &k : lib_.keywords()) add(item(k, KKeyword));
-	for (auto &b : lib_.builtinFns()) add(item(b.name, KFunction, b.sig, b.doc));
+	// snippets first: they win over the plain keyword of the same label
 	add(snippet("define function", "define function ${1:name}(${2}): {\n\t$0\n}", "function definition"));
 	add(snippet("define class", "define class ${1:Name}: {\n\t#public:\n\t\tdefine function __construct__(${2}): {\n\t\t\t$0\n\t\t}\n\t#private:\n\t#protected:\n}", "class definition"));
 	add(snippet("for", "for ${1:i} in ${2:items} do: {\n\t$0\n}", "for loop"));
@@ -322,6 +321,8 @@ json Server::completion(const Doc &d, int line, int col16) {
 	add(snippet("ifelse", "if ${1:condition}: {\n\t$2\n} else: {\n\t$0\n}", "if / else"));
 	add(snippet("try", "try: {\n\t$1\n} catch ${2:Error} as ${3:e} do: {\n\t$0\n}", "try / catch"));
 	add(snippet("main", "define function main(): {\n\t$0\n}", "program entry point"));
+	for (auto &k : lib_.keywords()) add(item(k, KKeyword));
+	for (auto &b : lib_.builtinFns()) add(item(b.name, KFunction, b.sig, b.doc));
 	return out;
 }
 
