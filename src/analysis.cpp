@@ -1,0 +1,606 @@
+#include "analysis.hpp"
+#include <algorithm>
+#include <set>
+
+namespace ymm {
+
+// ---- Doc -------------------------------------------------------------------------------------------
+
+int Doc::lineLength(int line) const {
+	if (line < 0 || line >= (int)lineStarts.size()) return 0;
+	int e = line + 1 < (int)lineStarts.size() ? lineStarts[line + 1] - 1 : (int)text.size();
+	return e - lineStarts[line];
+}
+
+std::string Doc::lineText(int line) const {
+	if (line < 0 || line >= (int)lineStarts.size()) return "";
+	return text.substr(lineStarts[line], lineLength(line));
+}
+
+// LSP columns are UTF-16 code units; the tokenizer counts bytes.
+int Doc::toOffset(int line, int col16) const {
+	if (line < 0) return 0;
+	if (line >= (int)lineStarts.size()) return (int)text.size();
+	int off = lineStarts[line], end = off + lineLength(line), units = 0;
+	while (off < end && units < col16) {
+		unsigned char c = text[off];
+		int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+		units += len == 4 ? 2 : 1;
+		off += len;
+	}
+	return std::min(off, end);
+}
+
+int Doc::utf16Col(int line, int byteCol) const {
+	if (line < 0 || line >= (int)lineStarts.size()) return byteCol;
+	int off = lineStarts[line], end = std::min(off + byteCol, (int)text.size()), units = 0;
+	while (off < end) {
+		unsigned char c = text[off];
+		int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+		units += len == 4 ? 2 : 1;
+		off += len;
+	}
+	return units;
+}
+
+int Doc::tokenBefore(int offset) const {
+	int lo = 0, hi = (int)code.size() - 1, r = -1;
+	while (lo <= hi) {
+		int mid = (lo + hi) / 2;
+		if (code[mid].offset < offset) r = mid, lo = mid + 1;
+		else hi = mid - 1;
+	}
+	return r;
+}
+
+int Doc::allTokenAt(int offset) const {
+	for (size_t i = 0; i < all.size(); i++)
+		if (all[i].offset <= offset && offset < all[i].end) return (int)i;
+	return -1;
+}
+
+static int enclosing(const Doc &d, int offset, SymKind a, SymKind b) {
+	int best = -1;
+	for (size_t i = 0; i < d.syms.size(); i++) {
+		auto &s = d.syms[i];
+		if ((s.kind != a && s.kind != b) || s.bodyOpen < 0 || s.bodyClose < 0) continue;
+		if (d.code[s.bodyOpen].offset <= offset && offset <= d.code[s.bodyClose].offset)
+			if (best < 0 || d.code[s.bodyOpen].offset >= d.code[d.syms[best].bodyOpen].offset) best = (int)i;
+	}
+	return best;
+}
+int Doc::enclosingFunction(int offset) const { return enclosing(*this, offset, SymKind::Function, SymKind::Method); }
+int Doc::enclosingClass(int offset) const { return enclosing(*this, offset, SymKind::Class, SymKind::Class); }
+
+const Sym *Doc::findTop(SymKind k, const std::string &name) const {
+	for (auto &s : syms)
+		if (s.kind == k && s.owner < 0 && s.name == name) return &s;
+	return nullptr;
+}
+int Doc::findClass(const std::string &name) const {
+	for (size_t i = 0; i < syms.size(); i++)
+		if (syms[i].kind == SymKind::Class && syms[i].name == name) return (int)i;
+	return -1;
+}
+
+// ---- extraction ------------------------------------------------------------------------------------
+
+namespace {
+struct Extractor {
+	Doc &d;
+	std::vector<Token> &t;
+	int n;
+	std::vector<int> stack; // per open '{': sym index or -1
+	std::vector<int> pending; // token index of '{' -> sym index (size n, -1 default)
+
+	Extractor(Doc &doc) : d(doc), t(doc.code), n((int)doc.code.size()), pending(doc.code.size(), -1) {}
+
+	bool isId(int i) const { return i >= 0 && i < n && t[i].kind == Tok::Ident; }
+	bool is(int i, const char *s) const { return i >= 0 && i < n && t[i].is(s); }
+
+	int innermost(SymKind a, SymKind b = SymKind::Class) const {
+		for (int k = (int)stack.size() - 1; k >= 0; k--)
+			if (stack[k] >= 0 && (d.syms[stack[k]].kind == a || d.syms[stack[k]].kind == b)) return stack[k];
+		return -1;
+	}
+	int innermostFn() const { return innermost(SymKind::Function, SymKind::Method); }
+
+	int addSym(SymKind k, int tokIdx, std::string detail, int rangeStartTok) {
+		Sym s;
+		s.kind = k;
+		s.name = t[tokIdx].text;
+		s.detail = std::move(detail);
+		s.line = t[tokIdx].line;
+		s.col = t[tokIdx].col;
+		s.endCol = t[tokIdx].endCol;
+		s.rangeStartLine = t[rangeStartTok].line;
+		s.rangeEndLine = t[tokIdx].endLine;
+		s.rangeEndCol = t[tokIdx].endCol;
+		d.syms.push_back(std::move(s));
+		return (int)d.syms.size() - 1;
+	}
+
+	std::string textBetween(int a, int b) const { // tokens a..b-1 as source text
+		if (b <= a) return "";
+		return d.text.substr(t[a].offset, t[b - 1].end - t[a].offset);
+	}
+
+	// matching ')' for the '(' at i, or -1
+	int matchParen(int i) const {
+		int depth = 0;
+		for (int k = i; k < n; k++) {
+			if (t[k].is("(")) depth++;
+			else if (t[k].is(")") && --depth == 0) return k;
+		}
+		return -1;
+	}
+	// first '{' after i within a few tokens of a header
+	int findOpen(int i) const {
+		for (int k = i; k < n && k < i + 40; k++) {
+			if (t[k].is("{")) return k;
+			if (t[k].is("define") || t[k].is("let")) break;
+		}
+		return -1;
+	}
+
+	void params(int sym, int open, int close) {
+		int depth = 0, start = open + 1;
+		auto flush = [&](int end) {
+			if (end <= start) return;
+			std::string name;
+			bool variadic = false;
+			for (int k = start; k < end; k++) {
+				if (t[k].is("*") || t[k].is("...")) variadic = true;
+				else if (t[k].kind == Tok::Ident && !t[k].is("const")) { name = t[k].text; break; }
+			}
+			if (name.empty()) return;
+			d.syms[sym].params.push_back((variadic ? "*" : "") + name);
+			d.syms[sym].paramText.push_back(textBetween(start, end));
+			int p = -1;
+			for (int k = start; k < end; k++)
+				if (t[k].kind == Tok::Ident && t[k].text == name) { p = k; break; }
+			if (p >= 0) {
+				int ps = addSym(SymKind::Param, p, textBetween(start, end), start);
+				d.syms[ps].owner = sym;
+			}
+		};
+		for (int k = open + 1; k < close; k++) {
+			if (t[k].is("(") || t[k].is("[") || t[k].is("{")) depth++;
+			else if (t[k].is(")") || t[k].is("]") || t[k].is("}")) depth--;
+			else if (depth == 0 && t[k].is(",")) { flush(k); start = k + 1; }
+		}
+		flush(close);
+	}
+
+	void run() {
+		for (int i = 0; i < n; i++) {
+			if (t[i].is("{")) {
+				stack.push_back(pending[i]);
+				continue;
+			}
+			if (t[i].is("}")) {
+				if (!stack.empty()) {
+					int s = stack.back();
+					stack.pop_back();
+					if (s >= 0) {
+						d.syms[s].bodyClose = i;
+						d.syms[s].rangeEndLine = t[i].endLine;
+						d.syms[s].rangeEndCol = t[i].endCol;
+					}
+				}
+				continue;
+			}
+			if (t[i].kind != Tok::Ident) continue;
+			const std::string &w = t[i].text;
+			if (w == "define" && is(i + 1, "function") && isId(i + 2)) {
+				int nameTok = i + 2;
+				int open = is(nameTok + 1, "(") ? nameTok + 1 : -1;
+				int close = open >= 0 ? matchParen(open) : -1;
+				int body = findOpen(close >= 0 ? close + 1 : nameTok + 1);
+				int cls = stack.empty() ? -1 : stack.back();
+				bool method = cls >= 0 && d.syms[cls].kind == SymKind::Class;
+				int hdrEnd = body >= 0 ? body : (close >= 0 ? close + 1 : nameTok + 1);
+				std::string detail = textBetween(i, hdrEnd);
+				while (!detail.empty() && (detail.back() == ' ' || detail.back() == ':')) detail.pop_back();
+				int s = addSym(method ? SymKind::Method : SymKind::Function, nameTok, detail, i);
+				d.syms[s].owner = method ? cls : innermostFn();
+				d.syms[s].bodyOpen = body;
+				if (body >= 0) pending[body] = s;
+				if (open >= 0 && close >= 0) params(s, open, close);
+			} else if (w == "define" && is(i + 1, "class") && isId(i + 2)) {
+				int nameTok = i + 2;
+				int body = findOpen(nameTok + 1);
+				std::string parent;
+				for (int k = nameTok + 1; k < (body < 0 ? n : body); k++)
+					if (t[k].is("inherits") && isId(k + 1)) parent = t[k + 1].text;
+				std::string detail = textBetween(i, body >= 0 ? body : nameTok + 1);
+				while (!detail.empty() && (detail.back() == ' ' || detail.back() == ':')) detail.pop_back();
+				int s = addSym(SymKind::Class, nameTok, detail, i);
+				d.syms[s].parent = parent;
+				d.syms[s].isEnum = parent == "Enum";
+				d.syms[s].bodyOpen = body;
+				if (body >= 0) pending[body] = s;
+			} else if (w == "let") {
+				int k = i + 1;
+				if (is(k, "const")) k++;
+				if (!isId(k)) continue;
+				if (is(k, "self") && is(k + 1, ".") && isId(k + 2)) { // let self.x: a field of the class
+					int cls = innermost(SymKind::Class);
+					if (cls < 0) {
+						// inside a method the class is the method's owner
+						int fn = innermostFn();
+						if (fn >= 0 && d.syms[fn].kind == SymKind::Method) cls = d.syms[fn].owner;
+					}
+					bool dup = false;
+					for (auto &s : d.syms)
+						if (s.kind == SymKind::Field && s.owner == cls && s.name == t[k + 2].text) dup = true;
+					if (cls >= 0 && !dup) {
+						int s = addSym(SymKind::Field, k + 2, "let self." + t[k + 2].text, i);
+						d.syms[s].owner = cls;
+					}
+					continue;
+				}
+				int top = stack.empty() ? -1 : stack.back();
+				if (top >= 0 && d.syms[top].kind == SymKind::Class) {
+					int s = addSym(d.syms[top].isEnum ? SymKind::EnumMember : SymKind::Field, k, textBetween(i, k + 1), i);
+					d.syms[s].owner = top;
+				} else {
+					// detail: the statement up to the end of its line
+					int e = k + 1;
+					while (e < n && t[e].line == t[k].line) e++;
+					int s = addSym(SymKind::Variable, k, textBetween(i, e), i);
+					d.syms[s].owner = innermostFn();
+				}
+			} else if (w == "for") {
+				int k = i + 1;
+				std::vector<int> ids;
+				while (isId(k) && !t[k].is("in")) {
+					ids.push_back(k);
+					k++;
+					if (is(k, ",")) k++;
+					else break;
+				}
+				if (is(k, "in"))
+					for (int id : ids) {
+						int s = addSym(SymKind::Variable, id, "for " + t[id].text + " in ...", i);
+						d.syms[s].owner = innermostFn();
+					}
+			} else if (w == "as" && isId(i + 1) && i > 0) {
+				// catch ... as e
+				bool afterCatch = false;
+				for (int k = i - 1; k >= 0 && k > i - 8; k--)
+					if (t[k].is("catch")) afterCatch = true;
+				if (afterCatch) {
+					int s = addSym(SymKind::Variable, i + 1, "catch ... as " + t[i + 1].text, i);
+					d.syms[s].owner = innermostFn();
+				}
+			} else if (w == "import") {
+				Import im;
+				int k = i + 1;
+				im.owner = innermostFn();
+				auto setLoc = [&](int tk) { im.line = t[tk].line; im.col = t[tk].col; im.endCol = t[tk].endCol; };
+				if (k < n && t[k].kind == Tok::String) {
+					im.isFile = true;
+					im.module = t[k].text.size() >= 2 ? t[k].text.substr(1, t[k].text.size() - 2) : "";
+					setLoc(k);
+				} else {
+					if (is(k, "*")) { im.star = true; k++; }
+					else {
+						while (isId(k) && !t[k].is("from")) {
+							im.names.push_back(t[k].text);
+							k++;
+							if (is(k, ",")) k++;
+							else break;
+						}
+					}
+					if (is(k, "from")) {
+						k++;
+						if (k < n && t[k].kind == Tok::String) {
+							im.isFile = true;
+							im.module = t[k].text.size() >= 2 ? t[k].text.substr(1, t[k].text.size() - 2) : "";
+							setLoc(k);
+						} else if (isId(k)) {
+							im.module = t[k].text;
+							setLoc(k);
+						} else continue;
+					} else if (im.names.size() == 1 && !im.star) {
+						// "import X": the name is the module
+						im.module = im.names[0];
+						im.names.clear();
+						setLoc(k - 1);
+					} else continue;
+				}
+				d.imports.push_back(im);
+			}
+		}
+	}
+};
+} // namespace
+
+void Doc::update(const std::string &newText) {
+	text = newText;
+	all = tokenize(text);
+	code.clear();
+	for (auto &t : all)
+		if (t.kind != Tok::Comment) code.push_back(t);
+	lineStarts.assign(1, 0);
+	for (size_t i = 0; i < text.size(); i++)
+		if (text[i] == '\n') lineStarts.push_back((int)i + 1);
+	syms.clear();
+	imports.clear();
+	Extractor(*this).run();
+}
+
+// ---- resolution ------------------------------------------------------------------------------------
+
+std::vector<std::string> Resolver::chainEndingAt(int idx) const {
+	std::vector<std::string> chain;
+	int i = idx;
+	while (i >= 0 && doc.code[i].kind == Tok::Ident) {
+		chain.insert(chain.begin(), doc.code[i].text);
+		if (i >= 2 && doc.code[i - 1].is(".") && doc.code[i - 2].kind == Tok::Ident && doc.code[i - 1].line == doc.code[i].line) i -= 2; // no statement terminator: a dot at a line start is not a chain
+		else break;
+	}
+	return chain;
+}
+
+const Module *Resolver::moduleFor(const std::string &name) const { return lib.find(name); }
+
+std::vector<const Module *> Resolver::importedModules(int offset) const {
+	std::vector<const Module *> v;
+	int fn = doc.enclosingFunction(offset);
+	for (auto &im : doc.imports) {
+		if (im.isFile) continue;
+		if (im.owner >= 0 && im.owner != fn) continue;
+		if (auto *m = lib.find(im.module)) v.push_back(m);
+	}
+	return v;
+}
+
+static std::string stripType(std::string r) {
+	while (!r.empty() && (r.back() == '?' || r.back() == ' ')) r.pop_back();
+	return r;
+}
+
+Target Resolver::member(const Target &base, const std::string &name) const {
+	Target t;
+	t.name = name;
+	switch (base.kind) {
+	case Target::ModuleT: {
+		const Module *m = base.mod;
+		t.mod = m;
+		t.qualifier = m->name;
+		if (auto *f = m->function(name)) { t.kind = Target::FunctionT; t.fn = f; t.doc = f->doc; t.text = f->label(m->name); }
+		else if (auto *c = m->cls(name)) { t.kind = Target::ClassRef; t.cls = c; t.doc = c->doc; t.text = "class " + m->name + "." + c->name; }
+		else if (auto *e = m->enumDef(name)) { t.kind = Target::EnumT; t.en = e; t.doc = e->doc; t.text = "enum " + m->name + "." + e->name; }
+		else if (auto *v = m->value(name)) { t.kind = Target::ValueT; t.val = v; t.doc = v->doc; t.text = m->name + "." + v->name + (v->type.empty() ? "" : ": " + v->type); }
+		break;
+	}
+	case Target::ClassRef: {
+		if (base.cls) {
+			t.mod = base.mod;
+			t.qualifier = (base.mod ? base.mod->name + "." : "") + base.cls->name;
+			if (auto *f = base.cls->staticFn(name)) { t.kind = Target::FunctionT; t.fn = f; t.doc = f->doc; t.text = f->label(t.qualifier); }
+			else for (auto &c : base.cls->constants)
+				if (c.name == name) { t.kind = Target::ValueT; t.val = &c; t.doc = c.doc; t.text = t.qualifier + "." + c.name + (c.type.empty() ? "" : ": " + c.type); }
+		} else if (base.localClass >= 0) {
+			for (size_t i = 0; i < doc.syms.size(); i++)
+				if (doc.syms[i].owner == base.localClass && doc.syms[i].name == name) {
+					t.kind = Target::LocalSymT; t.localSym = (int)i; t.text = doc.syms[i].detail;
+					break;
+				}
+		}
+		break;
+	}
+	case Target::EnumT:
+		for (auto &m : base.en->members)
+			if (m.first == name) {
+				t.kind = Target::EnumMemberT;
+				t.mod = base.mod;
+				t.text = base.en->name + "." + m.first + (m.second.empty() ? "" : " = " + m.second);
+				t.doc = base.en->doc;
+			}
+		break;
+	case Target::ObjectT: {
+		if (base.cls) {
+			t.mod = base.mod;
+			t.qualifier = (base.mod ? base.mod->name + "." : "") + base.cls->name;
+			const ClassDef *c = base.cls;
+			for (int depth = 0; c && depth < 8; depth++) { // walk parents inside the same module
+				if (auto *f = c->method(name)) { t.kind = Target::FunctionT; t.fn = f; t.doc = f->doc; t.text = f->label(base.cls->name); break; }
+				if (std::find(c->fields.begin(), c->fields.end(), name) != c->fields.end()) {
+					t.kind = Target::FieldT;
+					t.text = "(field) " + base.cls->name + "." + name;
+					t.doc = c->doc;
+					break;
+				}
+				c = (c->parent.empty() || !base.mod) ? nullptr : base.mod->cls(c->parent);
+			}
+		} else if (base.localClass >= 0) {
+			int cls = base.localClass;
+			for (int depth = 0; cls >= 0 && depth < 8; depth++) {
+				bool found = false;
+				for (size_t i = 0; i < doc.syms.size(); i++)
+					if (doc.syms[i].owner == cls && doc.syms[i].name == name) {
+						t.kind = Target::LocalSymT; t.localSym = (int)i; t.text = doc.syms[i].detail;
+						found = true;
+						break;
+					}
+				if (found) break;
+				cls = doc.findClass(doc.syms[cls].parent);
+			}
+		}
+		break;
+	}
+	default: break;
+	}
+	return t;
+}
+
+Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) const {
+	Target none;
+	if (depth > 3) return none;
+	// walk back to the closest `let name = ...` or `name = ...`
+	for (int i = std::min(tokIdx, (int)doc.code.size() - 1); i >= 0; i--) {
+		auto &tk = doc.code[i];
+		if (tk.kind != Tok::Ident || tk.text != name) continue;
+		if (i > 0 && doc.code[i - 1].is(".")) continue;
+		int e = i + 1;
+		if (e >= (int)doc.code.size() || !doc.code[e].is("=")) continue;
+		if (e + 1 < (int)doc.code.size() && doc.code[e + 1].is("=")) continue; // == or ===
+		int r = e + 1;
+		while (r < (int)doc.code.size() && (doc.code[r].is("@") || doc.code[r].is("$") || doc.code[r].is("const"))) r++;
+		if (r >= (int)doc.code.size() || doc.code[r].kind != Tok::Ident) return none;
+		std::vector<std::string> chain;
+		int k = r;
+		for (;;) {
+			chain.push_back(doc.code[k].text);
+			if (k + 2 < (int)doc.code.size() && doc.code[k + 1].is(".") && doc.code[k + 2].kind == Tok::Ident) k += 2;
+			else break;
+		}
+		if (k + 1 < (int)doc.code.size() && doc.code[k + 1].is("(")) return callResult(chain, i, depth + 1);
+		// `let b = a` copies a's type
+		if (chain.size() == 1 && chain[0] != name) return typeOfVariable(chain[0], i - 1, depth + 1);
+		return none;
+	}
+	return none;
+}
+
+Target Resolver::callResult(const std::vector<std::string> &chain, int tokIdx, int depth) const {
+	Target none;
+	if (chain.empty() || depth > 4) return none;
+	Target callee = resolve(chain, tokIdx, depth);
+	Target obj;
+	obj.kind = Target::ObjectT;
+	if (callee.kind == Target::ClassRef) { // constructor call
+		obj.mod = callee.mod; obj.cls = callee.cls; obj.localClass = callee.localClass;
+		obj.name = callee.name;
+		return obj;
+	}
+	if (callee.kind == Target::FunctionT && callee.fn && callee.mod) {
+		std::string r = stripType(callee.fn->returns);
+		if (auto *c = callee.mod->cls(r)) { obj.mod = callee.mod; obj.cls = c; obj.name = c->name; return obj; }
+	}
+	return none;
+}
+
+Target Resolver::resolve(const std::vector<std::string> &chain, int tokIdx, int depth) const {
+	Target cur;
+	if (chain.empty() || depth > 5) return cur;
+	const std::string &a = chain[0];
+	size_t next = 1;
+	int offset = tokIdx >= 0 && tokIdx < (int)doc.code.size() ? doc.code[tokIdx].offset : 0;
+	int fn = doc.enclosingFunction(offset);
+	auto local = [&]() -> int { // visible local variable / parameter named a
+		int best = -1;
+		for (size_t i = 0; i < doc.syms.size(); i++) {
+			auto &s = doc.syms[i];
+			if ((s.kind == SymKind::Variable || s.kind == SymKind::Param) && s.name == a && s.owner >= 0 && s.owner == fn) best = (int)i;
+		}
+		return best;
+	};
+	auto asLocal = [&](int si) {
+		cur.kind = Target::LocalSymT; cur.localSym = si; cur.text = doc.syms[si].detail; cur.name = a;
+	};
+
+	if (a == "self") {
+		int cls = -1;
+		if (fn >= 0 && doc.syms[fn].kind == SymKind::Method) cls = doc.syms[fn].owner;
+		if (cls < 0) return cur;
+		cur.kind = Target::ObjectT; cur.localClass = cls; cur.name = doc.syms[cls].name;
+	} else if (int l = local(); l >= 0) {
+		// a variable: its class may be known from its initializer
+		Target ty = typeOfVariable(a, tokIdx, depth);
+		if (ty.kind == Target::ObjectT) cur = ty;
+		else { asLocal(l); }
+	} else if (const Sym *g = doc.findTop(SymKind::Class, a)) {
+		cur.kind = Target::ClassRef; cur.localClass = doc.findClass(a); cur.name = a; cur.text = g->detail;
+	} else if (const Sym *f = doc.findTop(SymKind::Function, a)) {
+		cur.kind = Target::LocalSymT; cur.localSym = (int)(f - &doc.syms[0]); cur.text = f->detail; cur.name = a;
+	} else if (const Sym *v = doc.findTop(SymKind::Variable, a)) {
+		Target ty = typeOfVariable(a, tokIdx, depth);
+		if (ty.kind == Target::ObjectT) cur = ty;
+		else { cur.kind = Target::LocalSymT; cur.localSym = (int)(v - &doc.syms[0]); cur.text = v->detail; cur.name = a; }
+	} else {
+		bool found = false;
+		// a module imported as a whole or by name
+		for (auto &im : doc.imports) {
+			if (im.isFile || (im.owner >= 0 && im.owner != fn)) continue;
+			const Module *m = lib.find(im.module);
+			if (!m) continue;
+			bool visible = im.star || std::find(im.names.begin(), im.names.end(), a) != im.names.end();
+			if (!visible) continue;
+			Target mt;
+			mt.kind = Target::ModuleT; mt.mod = m; mt.name = m->name;
+			Target mem = member(mt, a);
+			if (mem.kind != Target::None) { cur = mem; found = true; break; }
+		}
+		if (!found) {
+			if (const Module *m = moduleFor(a)) {
+				cur.kind = Target::ModuleT; cur.mod = m; cur.name = m->name; cur.text = "module " + m->name; cur.doc = m->doc;
+			} else if (const BuiltinFn *b = lib.builtinFn(a)) {
+				cur.kind = Target::BuiltinFnT; cur.builtin = b; cur.name = a; cur.text = b->sig; cur.doc = b->doc;
+			} else if (std::find(lib.keywords().begin(), lib.keywords().end(), a) != lib.keywords().end()) {
+				cur.kind = Target::KeywordT; cur.name = a; cur.text = a;
+			}
+		}
+	}
+	for (; next < chain.size() && cur.kind != Target::None; next++) {
+		if (cur.kind == Target::FunctionT || cur.kind == Target::LocalSymT) {
+			// a call result is not tracked through a chain like a.b().c
+			return Target();
+		}
+		cur = member(cur, chain[next]);
+	}
+	return cur;
+}
+
+const Callable *Resolver::callable(const Target &t, Callable &storage) const {
+	if (t.kind == Target::FunctionT && t.fn) return t.fn;
+	if (t.kind == Target::ClassRef && t.cls && t.cls->hasCtor) return &t.cls->ctor;
+	if (t.kind == Target::ClassRef && t.cls) {
+		storage = Callable();
+		storage.name = t.cls->name;
+		storage.doc = t.cls->doc;
+		return &storage;
+	}
+	auto fromSym = [&](const Sym &s, bool skipSelf) {
+		storage = Callable();
+		storage.name = s.name;
+		storage.doc = "";
+		for (auto &p : s.paramText) {
+			Param q;
+			std::string txt = p;
+			q.variadic = !txt.empty() && txt[0] == '*';
+			size_t eq = txt.find('=');
+			q.optional = eq != std::string::npos;
+			if (eq != std::string::npos) txt = txt.substr(0, eq);
+			size_t colon = txt.find(':');
+			if (colon != std::string::npos) q.type = txt.substr(colon + 1);
+			txt = txt.substr(0, colon);
+			auto trim = [](std::string x) {
+				size_t a = x.find_first_not_of(" \t\n*"), b = x.find_last_not_of(" \t\n");
+				return a == std::string::npos ? std::string() : x.substr(a, b - a + 1);
+			};
+			q.name = trim(txt);
+			q.type = trim(q.type);
+			storage.params.push_back(q);
+		}
+		(void)skipSelf;
+		return &storage;
+	};
+	if (t.kind == Target::LocalSymT && t.localSym >= 0) {
+		auto &s = doc.syms[t.localSym];
+		if (s.kind == SymKind::Function || s.kind == SymKind::Method) return fromSym(s, false);
+	}
+	if (t.kind == Target::ClassRef && t.localClass >= 0) {
+		for (auto &s : doc.syms)
+			if (s.owner == t.localClass && s.kind == SymKind::Method && s.name == "__construct__") return fromSym(s, false);
+		storage = Callable();
+		storage.name = doc.syms[t.localClass].name;
+		return &storage;
+	}
+	return nullptr;
+}
+
+} // namespace ymm

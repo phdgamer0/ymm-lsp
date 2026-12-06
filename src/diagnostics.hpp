@@ -1,0 +1,31 @@
+// Run `ymm -c` on a buffer and turn its text output into diagnostics.
+#pragma once
+#include <string>
+#include <vector>
+
+namespace ymm {
+
+struct Diag {
+	int severity = 1; // LSP: 1 error, 2 warning
+	std::string code, name, message; // code "E0041", name "ModuleNotFoundError" / "unused-variable"
+	std::string file;                // file named in the "-->" line
+	int line = 0, col = 0, length = 1; // 0-based line, 0-based byte column, caret count
+	std::vector<std::string> notes;  // help / note / suggestion lines, "help: ..." etc.
+};
+
+// Parse compiler output. Blocks start with "error[E0041 Name]: msg" or "warning[W0001 name]: msg".
+std::vector<Diag> parseDiagnostics(const std::string &output);
+
+// Compile `text` with `compiler`. The buffer is written to a temporary directory; entries of `docDir`
+// are symlinked there so relative imports work, and nothing lands in the user's tree.
+// `baseName` is the file name shown in messages. Returns false if the compiler could not be run.
+bool compileBuffer(const std::string &compiler, const std::string &docDir, const std::string &baseName, const std::string &text,
+	std::string &output);
+
+// `ymm explain CODE` output ("" if unavailable). Cached.
+std::string explainCode(const std::string &compiler, const std::string &code);
+
+// Run a command, capture stdout+stderr, kill after timeoutMs. Returns false if it could not be started.
+bool runCommand(const std::vector<std::string> &argv, const std::string &cwd, std::string &out, int timeoutMs);
+
+} // namespace ymm

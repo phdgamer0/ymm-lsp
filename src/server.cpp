@@ -1,0 +1,723 @@
+#include "server.hpp"
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <set>
+#include <sstream>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace ymm {
+namespace fs = std::filesystem;
+
+// ---- small helpers ---------------------------------------------------------------------------------
+
+std::string uriToPath(const std::string &uri) {
+	if (uri.rfind("file://", 0) != 0) return "";
+	std::string p = uri.substr(7), out;
+	for (size_t i = 0; i < p.size(); i++) {
+		if (p[i] == '%' && i + 2 < p.size() + 0 && std::isxdigit((unsigned char)p[i + 1]) && std::isxdigit((unsigned char)p[i + 2])) {
+			out += (char)std::stoi(p.substr(i + 1, 2), nullptr, 16);
+			i += 2;
+		} else out += p[i];
+	}
+	return out;
+}
+
+std::string pathToUri(const std::string &path) {
+	static const char *hex = "0123456789ABCDEF";
+	std::string out = "file://";
+	for (unsigned char c : path) {
+		if (std::isalnum(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~') out += (char)c;
+		else { out += '%'; out += hex[c >> 4]; out += hex[c & 15]; }
+	}
+	return out;
+}
+
+static bool executable(const std::string &p) {
+	struct stat st;
+	return !p.empty() && stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(p.c_str(), X_OK) == 0;
+}
+
+static std::string inPath(const std::string &name) {
+	if (name.find('/') != std::string::npos) return executable(name) ? name : "";
+	const char *e = std::getenv("PATH");
+	std::stringstream ss(e ? e : "");
+	std::string dir;
+	while (std::getline(ss, dir, ':'))
+		if (!dir.empty() && executable(dir + "/" + name)) return dir + "/" + name;
+	return "";
+}
+
+std::string findCompiler(const std::string &configured) {
+	if (!configured.empty()) {
+		std::string p = inPath(configured);
+		if (!p.empty()) return p;
+	}
+	if (const char *e = std::getenv("YMM")) {
+		std::string p = inPath(e);
+		if (!p.empty()) return p;
+	}
+	std::string p = inPath("ymm");
+	if (!p.empty()) return p;
+	const char *home = std::getenv("HOME");
+	if (home) {
+		for (const char *n : {"ymm", "y_lang_new"}) {
+			std::string c = std::string(home) + "/.yenv/bin/" + n;
+			if (executable(c)) return c;
+		}
+	}
+	return "";
+}
+
+// settings may arrive flat ("ymm.path") or nested ({"ymm": {"path": ...}})
+static const json *setting(const json &s, const std::string &dotted) {
+	auto it = s.find(dotted);
+	if (it != s.end()) return &*it;
+	const json *cur = &s;
+	std::stringstream ss(dotted);
+	std::string part;
+	while (std::getline(ss, part, '.')) {
+		if (!cur->is_object() || !cur->contains(part)) return nullptr;
+		cur = &(*cur)[part];
+	}
+	return cur;
+}
+
+static bool isIdChar(char c) { return std::isalnum((unsigned char)c) || c == '_'; }
+
+// ---- transport helpers ------------------------------------------------------------------------------
+
+void Server::reply(const json &id, const json &result) { send_({{"jsonrpc", "2.0"}, {"id", id}, {"result", result}}); }
+void Server::replyError(const json &id, int code, const std::string &msg) {
+	send_({{"jsonrpc", "2.0"}, {"id", id}, {"error", {{"code", code}, {"message", msg}}}});
+}
+void Server::notify(const std::string &method, const json &params) {
+	send_({{"jsonrpc", "2.0"}, {"method", method}, {"params", params}});
+}
+
+Doc *Server::doc(const std::string &uri) {
+	auto it = docs_.find(uri);
+	return it == docs_.end() ? nullptr : it->second.get();
+}
+
+json Server::range(const Doc &d, int line, int byteCol, int endLine, int endByteCol) const {
+	return {{"start", {{"line", line}, {"character", d.utf16Col(line, byteCol)}}},
+		{"end", {{"line", endLine}, {"character", d.utf16Col(endLine, endByteCol)}}}};
+}
+json Server::loc(const Doc &d, int line, int byteCol, int endCol, const std::string &uri) const {
+	return {{"uri", uri}, {"range", range(d, line, byteCol, line, endCol)}};
+}
+
+// ---- settings and libraries --------------------------------------------------------------------------
+
+void Server::applySettings(const json &s) {
+	if (!s.is_object()) return;
+	if (auto *p = setting(s, "ymm.path"); p && p->is_string()) settings_.path = p->get<std::string>();
+	if (auto *p = setting(s, "ymm.libraryPaths"); p && p->is_array()) {
+		settings_.libraryPaths.clear();
+		for (auto &x : *p) if (x.is_string()) settings_.libraryPaths.push_back(x.get<std::string>());
+	}
+	if (auto *p = setting(s, "ymm.diagnostics.onType"); p && p->is_boolean()) settings_.onType = p->get<bool>();
+	compiler_ = findCompiler(settings_.path);
+	scanLibraries();
+}
+
+void Server::scanLibraries() {
+	std::vector<std::string> dirs;
+	if (const char *home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.yenv/lib");
+	for (auto &f : folders_)
+		for (const char *sub : {"", "build", "lib", "docs"}) dirs.push_back(sub[0] ? f + "/" + sub : f);
+	if (const char *e = std::getenv("YMM_LIB_PATH")) {
+		std::stringstream ss(e);
+		std::string d;
+		while (std::getline(ss, d, ':')) dirs.push_back(d);
+	}
+	for (auto &p : settings_.libraryPaths) dirs.push_back(p);
+	lib_.scan(dirs);
+	lastScan_ = std::chrono::steady_clock::now();
+}
+
+// ---- diagnostics -------------------------------------------------------------------------------------
+
+void Server::scheduleDiagnostics(const std::string &uri, bool immediately) {
+	auto now = std::chrono::steady_clock::now();
+	due_[uri] = immediately ? now : now + std::chrono::milliseconds(400);
+}
+
+json Server::toLspDiag(const Doc &d, const Diag &g) const {
+	int line = std::min(g.line, std::max(0, (int)d.lineStarts.size() - 1));
+	int col = std::min(g.col, d.lineLength(line));
+	int end = std::min(col + g.length, d.lineLength(line));
+	if (end <= col) end = std::min(col + 1, d.lineLength(line));
+	std::string msg = g.message;
+	for (auto &n : g.notes) msg += "\n" + n;
+	json j = {{"range", range(d, line, col, line, end)}, {"severity", g.severity}, {"code", g.code}, {"source", "ymm"}, {"message", msg}};
+	if (g.name == "unused-variable") j["tags"] = {1}; // Unnecessary
+	return j;
+}
+
+void Server::publishDiagnostics(Doc &d) {
+	if (compiler_.empty()) return;
+	std::string path = uriToPath(d.uri), out;
+	std::string dir = path.empty() ? "" : fs::path(path).parent_path().string();
+	std::string base = path.empty() ? "buffer.ymm" : fs::path(path).filename().string();
+	if (!compileBuffer(compiler_, dir, base, d.text, out)) return;
+	auto diags = parseDiagnostics(out);
+	json arr = json::array();
+	for (auto &g : diags) {
+		if (!g.file.empty() && fs::path(g.file).filename() != base) { // reported inside another file
+			g.message = "(in " + g.file + ") " + g.message;
+			g.line = g.col = 0;
+		}
+		arr.push_back(toLspDiag(d, g));
+	}
+	diags_[d.uri] = diags;
+	notify("textDocument/publishDiagnostics", {{"uri", d.uri}, {"version", d.version}, {"diagnostics", arr}});
+}
+
+std::chrono::steady_clock::time_point Server::runDue() {
+	auto now = std::chrono::steady_clock::now();
+	for (auto it = due_.begin(); it != due_.end();) {
+		if (it->second <= now) {
+			if (Doc *d = doc(it->first)) publishDiagnostics(*d);
+			it = due_.erase(it);
+		} else ++it;
+	}
+	auto next = std::chrono::steady_clock::time_point::max();
+	for (auto &p : due_) next = std::min(next, p.second);
+	return next;
+}
+
+// ---- completion --------------------------------------------------------------------------------------
+
+static json item(const std::string &label, int kind, const std::string &detail = "", const std::string &doc = "") {
+	json j = {{"label", label}, {"kind", kind}};
+	if (!detail.empty()) j["detail"] = detail;
+	if (!doc.empty()) j["documentation"] = {{"kind", "markdown"}, {"value", doc}};
+	return j;
+}
+enum { KMethod = 2, KFunction = 3, KField = 5, KVariable = 6, KClass = 7, KModule = 9, KEnum = 13, KKeyword = 14, KSnippet = 15,
+	KEnumMember = 20, KConstant = 21 };
+
+static json snippet(const std::string &label, const std::string &text, const std::string &detail) {
+	json j = item(label, KSnippet, detail);
+	j["insertText"] = text;
+	j["insertTextFormat"] = 2;
+	return j;
+}
+
+static void addMembers(json &out, const Target &t, const Doc &d) {
+	auto add = [&](json j) { out.push_back(std::move(j)); };
+	switch (t.kind) {
+	case Target::ModuleT:
+		for (auto &f : t.mod->functions) add(item(f.name, KFunction, f.label(), f.doc));
+		for (auto &v : t.mod->values) add(item(v.name, KConstant, v.type, v.doc));
+		for (auto &e : t.mod->enums) add(item(e.name, KEnum, "enum", e.doc));
+		for (auto &c : t.mod->classes) add(item(c.name, KClass, "class", c.doc));
+		break;
+	case Target::ClassRef:
+		if (t.cls) {
+			for (auto &f : t.cls->statics) add(item(f.name, KFunction, f.label(), f.doc));
+			for (auto &v : t.cls->constants) add(item(v.name, KConstant, v.type, v.doc));
+		} else if (t.localClass >= 0) {
+			for (auto &s : d.syms)
+				if (s.owner == t.localClass && s.kind != SymKind::Param)
+					add(item(s.name, s.kind == SymKind::Method ? KMethod : s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
+		}
+		break;
+	case Target::EnumT:
+		for (auto &m : t.en->members) add(item(m.first, KEnumMember, m.second));
+		break;
+	case Target::ObjectT:
+		if (t.cls) {
+			const ClassDef *c = t.cls;
+			std::set<std::string> seen;
+			for (int depth = 0; c && depth < 8; depth++) {
+				for (auto &f : c->methods)
+					if (seen.insert(f.name).second) add(item(f.name, KMethod, f.label(), f.doc));
+				for (auto &f : c->fields)
+					if (seen.insert(f).second) add(item(f, KField, c->name));
+				c = (c->parent.empty() || !t.mod) ? nullptr : t.mod->cls(c->parent);
+			}
+		} else if (t.localClass >= 0) {
+			int cls = t.localClass;
+			std::set<std::string> seen;
+			for (int depth = 0; cls >= 0 && depth < 8; depth++) {
+				for (auto &s : d.syms)
+					if (s.owner == cls && s.kind != SymKind::Param && seen.insert(s.name).second)
+						add(item(s.name, s.kind == SymKind::Method ? KMethod : s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
+				cls = d.findClass(d.syms[cls].parent);
+			}
+		}
+		break;
+	default: break;
+	}
+}
+
+json Server::completion(const Doc &d, int line, int col16) {
+	json out = json::array();
+	int off = d.toOffset(line, col16);
+	int at = d.allTokenAt(off - 1 >= 0 ? off - 1 : 0);
+	if (at >= 0 && off > d.all[at].offset) {
+		auto &tk = d.all[at];
+		if (tk.kind == Tok::Comment && (tk.text[0] == '~' || off < tk.end)) return out;
+		if ((tk.kind == Tok::String || tk.kind == Tok::FString) && off < tk.end) return out;
+	}
+	int ws = off;
+	while (ws > 0 && isIdChar(d.text[ws - 1])) ws--;
+	int prev = d.tokenBefore(ws);
+	Resolver r(lib_, d);
+
+	if (prev >= 1 && d.code[prev].is(".") && d.code[prev - 1].kind == Tok::Ident && d.code[prev].end == ws) {
+		auto chain = r.chainEndingAt(prev - 1);
+		Target t = r.resolve(chain, prev - 1);
+		addMembers(out, t, d);
+		return out;
+	}
+	if (prev >= 0 && d.code[prev].is(".")) return out; // member of something unknown
+
+	// "import <Module>" lines: offer every known module
+	std::string lt = d.lineText(line);
+	size_t f = lt.find_first_not_of(" \t");
+	if (f != std::string::npos && lt.compare(f, 6, "import") == 0 && lt.find('"') == std::string::npos) {
+		for (auto *m : lib_.modules()) out.push_back(item(m->name, KModule, "module", m->doc));
+		return out;
+	}
+
+	std::set<std::string> seen;
+	auto add = [&](json j) {
+		if (seen.insert(j["label"].get<std::string>()).second) out.push_back(std::move(j));
+	};
+	int fn = d.enclosingFunction(off);
+	for (auto &s : d.syms) {
+		bool visible = s.owner < 0 && s.kind != SymKind::Method;
+		if (!visible && fn >= 0 && s.owner == fn) visible = true;
+		if (!visible) continue;
+		int k = s.kind == SymKind::Function ? KFunction : s.kind == SymKind::Class ? KClass : KVariable;
+		add(item(s.name, k, s.detail));
+	}
+	if (fn >= 0 && d.syms[fn].kind == SymKind::Method) add(item("self", KVariable, "the object"));
+	for (auto *m : r.importedModules(off)) add(item(m->name, KModule, "module", m->doc));
+	for (auto &im : d.imports) { // names brought in by "import a, b from X" / "import * from X"
+		const Module *m = im.isFile ? nullptr : lib_.find(im.module);
+		if (!m) continue;
+		Target mt;
+		mt.kind = Target::ModuleT;
+		mt.mod = m;
+		json members = json::array();
+		addMembers(members, mt, d);
+		for (auto &j : members)
+			if (im.star || std::find(im.names.begin(), im.names.end(), j["label"].get<std::string>()) != im.names.end()) add(j);
+	}
+	for (auto &k : lib_.keywords()) add(item(k, KKeyword));
+	for (auto &b : lib_.builtinFns()) add(item(b.name, KFunction, b.sig, b.doc));
+	add(snippet("define function", "define function ${1:name}(${2}): {\n\t$0\n}", "function definition"));
+	add(snippet("define class", "define class ${1:Name}: {\n\t#public:\n\t\tdefine function __construct__(${2}): {\n\t\t\t$0\n\t\t}\n\t#private:\n\t#protected:\n}", "class definition"));
+	add(snippet("for", "for ${1:i} in ${2:items} do: {\n\t$0\n}", "for loop"));
+	add(snippet("while", "while ${1:condition} do: {\n\t$0\n}", "while loop"));
+	add(snippet("if", "if ${1:condition}: {\n\t$0\n}", "if statement"));
+	add(snippet("ifelse", "if ${1:condition}: {\n\t$2\n} else: {\n\t$0\n}", "if / else"));
+	add(snippet("try", "try: {\n\t$1\n} catch ${2:Error} as ${3:e} do: {\n\t$0\n}", "try / catch"));
+	add(snippet("main", "define function main(): {\n\t$0\n}", "program entry point"));
+	return out;
+}
+
+// ---- hover -------------------------------------------------------------------------------------------
+
+static std::string fenced(const std::string &code, const char *lang = "ymm") { return std::string("```") + lang + "\n" + code + "\n```"; }
+
+std::string Server::explainFor(const Doc &d, int line, int col) const {
+	std::string code;
+	auto it = diags_.find(d.uri);
+	if (it != diags_.end())
+		for (auto &g : it->second)
+			if (g.line == line && col >= g.col && col <= g.col + std::max(g.length, 1)) { code = g.code; break; }
+	if (code.empty()) { // a code written in text, e.g. in a comment
+		std::string lt = d.lineText(line);
+		static const std::regex re(R"([EW]\d{4})");
+		for (auto m = std::sregex_iterator(lt.begin(), lt.end(), re); m != std::sregex_iterator(); ++m)
+			if ((int)m->position() <= col && col <= (int)(m->position() + m->length())) code = m->str();
+	}
+	if (code.empty() || compiler_.empty()) return "";
+	std::string text = explainCode(compiler_, code);
+	if (text.empty()) return "";
+	std::stringstream ss(text), cut;
+	std::string l;
+	for (int n = 0; n < 40 && std::getline(ss, l); n++) cut << l << "\n";
+	return "**" + code + "**\n\n" + fenced(cut.str(), "text");
+}
+
+json Server::hover(const Doc &d, int line, int col16) {
+	int off = d.toOffset(line, col16);
+	int bcol = off - d.lineStarts[std::min<size_t>(line, d.lineStarts.size() - 1)];
+	std::string parts;
+	json rng;
+	int idx = -1;
+	for (size_t i = 0; i < d.code.size(); i++)
+		if (d.code[i].offset <= off && off <= d.code[i].end && d.code[i].kind == Tok::Ident) { idx = (int)i; if (off < d.code[i].end) break; }
+	if (idx >= 0) {
+		Resolver r(lib_, d);
+		auto chain = r.chainEndingAt(idx);
+		Target t = r.resolve(chain, idx);
+		auto &tk = d.code[idx];
+		std::string body;
+		switch (t.kind) {
+		case Target::None: break;
+		case Target::KeywordT: body = fenced(t.text) + "\n\nkeyword"; break;
+		case Target::LocalSymT: body = fenced(t.text); break;
+		default:
+			body = fenced(t.text.empty() ? t.name : t.text);
+			if (!t.doc.empty()) body += "\n\n" + t.doc;
+			if (t.kind == Target::ModuleT && t.mod) body = fenced("module " + t.mod->name) + "\n\n" + t.mod->doc;
+			if (t.kind == Target::ClassRef && t.cls && t.cls->hasCtor) body += "\n\nconstructor: `" + t.cls->ctor.label(t.mod ? t.mod->name : "") + "`";
+			break;
+		}
+		if (!body.empty()) {
+			parts = body;
+			rng = range(d, tk.line, tk.col, tk.endLine, tk.endCol);
+		}
+	}
+	std::string ex = explainFor(d, line, bcol);
+	if (!ex.empty()) parts = parts.empty() ? ex : ex + "\n\n---\n\n" + parts;
+	if (parts.empty()) return nullptr;
+	json h = {{"contents", {{"kind", "markdown"}, {"value", parts}}}};
+	if (!rng.is_null()) h["range"] = rng;
+	return h;
+}
+
+// ---- signature help ----------------------------------------------------------------------------------
+
+// split "(a, b: T)" parameter offsets inside a label that has the form name(...)...
+static std::vector<std::pair<int, int>> paramOffsets(const std::string &label) {
+	std::vector<std::pair<int, int>> v;
+	size_t open = label.find('(');
+	if (open == std::string::npos) return v;
+	int depth = 0;
+	size_t start = open + 1;
+	for (size_t i = open; i < label.size(); i++) {
+		char c = label[i];
+		if (c == '(' || c == '[') depth++;
+		else if (c == ')' || c == ']') {
+			depth--;
+			if (depth == 0) {
+				if (i > start) v.push_back({(int)start, (int)i});
+				break;
+			}
+		} else if (c == ',' && depth == 1) {
+			v.push_back({(int)start, (int)i});
+			start = i + 1;
+			while (start < label.size() && label[start] == ' ') start++;
+		}
+	}
+	return v;
+}
+
+json Server::signatureHelp(const Doc &d, int line, int col16) {
+	int off = d.toOffset(line, col16);
+	int i = d.tokenBefore(off + 1); // token ending at or before the cursor
+	while (i >= 0 && d.code[i].offset >= off) i--;
+	int depth = 0, commas = 0, open = -1;
+	for (; i >= 0; i--) {
+		auto &t = d.code[i];
+		if (t.kind != Tok::Punct) continue;
+		if (t.is(")") || t.is("]")) depth++;
+		else if (t.is("[")) { if (depth > 0) depth--; }
+		else if (t.is("(")) {
+			if (depth == 0) { open = i; break; }
+			depth--;
+		} else if (t.is(",") && depth == 0) commas++;
+		else if ((t.is("{") || t.is("}")) && depth == 0) break;
+	}
+	if (open < 1 || d.code[open - 1].kind != Tok::Ident) return nullptr;
+	Resolver r(lib_, d);
+	auto chain = r.chainEndingAt(open - 1);
+	Target t = r.resolve(chain, open - 1);
+	std::string label, docText;
+	std::vector<std::pair<int, int>> offs;
+	Callable storage;
+	if (t.kind == Target::BuiltinFnT) {
+		label = t.builtin->sig;
+		docText = t.builtin->doc;
+		offs = paramOffsets(label);
+	} else if (const Callable *c = r.callable(t, storage)) {
+		std::string q = t.qualifier;
+		if (t.kind == Target::ClassRef) q = t.mod ? t.mod->name : "";
+		label = c->label(t.kind == Target::LocalSymT ? "" : q);
+		docText = c->doc;
+		offs = paramOffsets(label);
+	} else return nullptr;
+	json params = json::array();
+	for (auto &o : offs) params.push_back({{"label", json::array({o.first, o.second})}});
+	int active = offs.empty() ? 0 : std::min<int>(commas, (int)offs.size() - 1);
+	json sig = {{"label", label}, {"parameters", params}};
+	if (!docText.empty()) sig["documentation"] = {{"kind", "markdown"}, {"value", docText}};
+	return {{"signatures", json::array({sig})}, {"activeSignature", 0}, {"activeParameter", active}};
+}
+
+// ---- definition, references, symbols --------------------------------------------------------------
+
+static std::vector<const Doc *> noDocs;
+
+json Server::definition(const Doc &d, int line, int col16) {
+	int off = d.toOffset(line, col16);
+	// import "file.ymm"
+	for (auto &t : d.code)
+		if (t.kind == Tok::String && t.offset <= off && off <= t.end && t.offset > 0) {
+			int p = d.tokenBefore(t.offset);
+			bool isImport = false;
+			for (int k = p; k >= 0 && k > p - 8; k--)
+				if (d.code[k].is("import")) isImport = true;
+			if (!isImport || t.text.size() < 2) continue;
+			fs::path base = fs::path(uriToPath(d.uri)).parent_path();
+			fs::path target = base / t.text.substr(1, t.text.size() - 2);
+			std::error_code ec;
+			if (fs::exists(target, ec))
+				return {{"uri", pathToUri(fs::weakly_canonical(target, ec).string())},
+					{"range", {{"start", {{"line", 0}, {"character", 0}}}, {"end", {{"line", 0}, {"character", 0}}}}}};
+		}
+	int idx = -1;
+	for (size_t i = 0; i < d.code.size(); i++)
+		if (d.code[i].kind == Tok::Ident && d.code[i].offset <= off && off <= d.code[i].end) { idx = (int)i; if (off < d.code[i].end) break; }
+	if (idx < 0) return nullptr;
+	Resolver r(lib_, d);
+	auto chain = r.chainEndingAt(idx);
+	Target t = r.resolve(chain, idx);
+	int sym = -1;
+	if (t.kind == Target::LocalSymT) sym = t.localSym;
+	else if (t.kind == Target::ClassRef || t.kind == Target::ObjectT) sym = t.localClass;
+	if (sym >= 0) {
+		auto &s = d.syms[sym];
+		return loc(d, s.line, s.col, s.endCol, d.uri);
+	}
+	if (t.kind == Target::None && chain.size() == 1) { // a top-level name in another workspace file
+		for (const Doc *w : workspaceDocs()) {
+			if (w->uri == d.uri) continue;
+			for (auto &s : w->syms)
+				if (s.owner < 0 && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable))
+					return loc(*w, s.line, s.col, s.endCol, w->uri);
+		}
+	}
+	return nullptr;
+}
+
+json Server::references(const Doc &d, int line, int col16) {
+	int off = d.toOffset(line, col16);
+	int idx = -1;
+	for (size_t i = 0; i < d.code.size(); i++)
+		if (d.code[i].kind == Tok::Ident && d.code[i].offset <= off && off <= d.code[i].end) { idx = (int)i; if (off < d.code[i].end) break; }
+	json out = json::array();
+	if (idx < 0) return out;
+	const std::string name = d.code[idx].text;
+	bool member = idx > 0 && d.code[idx - 1].is(".");
+	for (size_t i = 0; i < d.code.size(); i++) {
+		auto &t = d.code[i];
+		if (t.kind != Tok::Ident || t.text != name) continue;
+		if ((i > 0 && d.code[i - 1].is(".")) != member) continue;
+		out.push_back(loc(d, t.line, t.col, t.endCol, d.uri));
+	}
+	return out;
+}
+
+static int lspKind(SymKind k, bool isEnum = false) {
+	switch (k) {
+	case SymKind::Function: return 12;
+	case SymKind::Class: return isEnum ? 10 : 5;
+	case SymKind::Method: return 6;
+	case SymKind::Field: return 8;
+	case SymKind::EnumMember: return 22;
+	default: return 13;
+	}
+}
+
+json Server::documentSymbols(const Doc &d) {
+	auto make = [&](const Sym &s) {
+		return json{{"name", s.name}, {"detail", s.detail}, {"kind", lspKind(s.kind, s.isEnum)},
+			{"range", range(d, s.rangeStartLine, 0, s.rangeEndLine, s.rangeEndCol)},
+			{"selectionRange", range(d, s.line, s.col, s.line, s.endCol)}, {"children", json::array()}};
+	};
+	json out = json::array();
+	for (size_t i = 0; i < d.syms.size(); i++) {
+		auto &s = d.syms[i];
+		if (s.owner >= 0 || s.kind == SymKind::Param || s.kind == SymKind::Method || s.kind == SymKind::Field || s.kind == SymKind::EnumMember) continue;
+		json j = make(s);
+		if (s.kind == SymKind::Class)
+			for (auto &c : d.syms)
+				if (c.owner == (int)i && (c.kind == SymKind::Method || c.kind == SymKind::Field || c.kind == SymKind::EnumMember))
+					j["children"].push_back(make(c));
+		out.push_back(j);
+	}
+	return out;
+}
+
+std::vector<const Doc *> Server::workspaceDocs() {
+	std::vector<const Doc *> v;
+	std::set<std::string> openPaths;
+	for (auto &p : docs_) {
+		v.push_back(p.second.get());
+		openPaths.insert(uriToPath(p.first));
+	}
+	static const std::set<std::string> skip = {"node_modules", "build", "third_party", "out", "dist"};
+	int count = 0;
+	for (auto &folder : folders_) {
+		std::error_code ec;
+		for (auto it = fs::recursive_directory_iterator(folder, fs::directory_options::skip_permission_denied, ec);
+			 !ec && it != fs::recursive_directory_iterator() && count < 2000; it.increment(ec)) {
+			auto name = it->path().filename().string();
+			if (it->is_directory(ec)) {
+				if ((!name.empty() && name[0] == '.') || skip.count(name)) it.disable_recursion_pending();
+				continue;
+			}
+			if (it->path().extension() != ".ymm") continue;
+			std::string path = it->path().string();
+			if (openPaths.count(path)) continue;
+			count++;
+			auto mt = (long long)fs::last_write_time(it->path(), ec).time_since_epoch().count();
+			auto &c = fileCache_[path];
+			if (!c.doc || c.mtime != mt) {
+				std::ifstream f(path, std::ios::binary);
+				std::stringstream ss;
+				ss << f.rdbuf();
+				c.doc = std::make_shared<Doc>();
+				c.doc->uri = pathToUri(path);
+				c.doc->update(ss.str());
+				c.mtime = mt;
+			}
+			v.push_back(c.doc.get());
+		}
+	}
+	return v;
+}
+
+json Server::workspaceSymbols(const std::string &query) {
+	json out = json::array();
+	std::string q = lower(query);
+	auto matches = [&](const std::string &name) {
+		std::string n = lower(name);
+		size_t j = 0;
+		for (char c : n) if (j < q.size() && c == q[j]) j++; // subsequence match
+		return j == q.size();
+	};
+	for (const Doc *w : workspaceDocs())
+		for (auto &s : w->syms) {
+			if (s.kind == SymKind::Param || (s.kind == SymKind::Variable && s.owner >= 0) || !matches(s.name)) continue;
+			json j = {{"name", s.name}, {"kind", lspKind(s.kind, s.isEnum)},
+				{"location", loc(*w, s.line, s.col, s.endCol, w->uri)}};
+			if (s.owner >= 0) j["containerName"] = w->syms[s.owner].name;
+			out.push_back(j);
+			if (out.size() >= 300) return out;
+		}
+	return out;
+}
+
+// ---- message dispatch ------------------------------------------------------------------------------
+
+void Server::handle(const json &msg) {
+	std::string method = msg.value("method", "");
+	json id = msg.contains("id") ? msg["id"] : json();
+	bool isRequest = msg.contains("id") && !method.empty();
+	const json params = msg.contains("params") ? msg["params"] : json::object();
+	if (method.empty()) return; // a response to something we sent
+
+	auto onDoc = [&](auto fn) -> json {
+		Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+		if (!d) return nullptr;
+		auto &p = params["position"];
+		return fn(*d, p["line"].get<int>(), p["character"].get<int>());
+	};
+
+	try {
+		if (method == "initialize") {
+			if (params.contains("workspaceFolders") && params["workspaceFolders"].is_array())
+				for (auto &f : params["workspaceFolders"]) folders_.push_back(uriToPath(f["uri"].get<std::string>()));
+			else if (params.contains("rootUri") && params["rootUri"].is_string())
+				folders_.push_back(uriToPath(params["rootUri"].get<std::string>()));
+			if (params.contains("initializationOptions")) applySettings(params["initializationOptions"]);
+			else applySettings(json::object());
+			json caps = {{"textDocumentSync", {{"openClose", true}, {"change", 1}, {"save", {{"includeText", false}}}}},
+				{"completionProvider", {{"triggerCharacters", json::array({"."})}, {"resolveProvider", false}}},
+				{"hoverProvider", true},
+				{"signatureHelpProvider", {{"triggerCharacters", json::array({"(", ","})}}},
+				{"definitionProvider", true}, {"referencesProvider", true}, {"documentHighlightProvider", true},
+				{"documentSymbolProvider", true}, {"workspaceSymbolProvider", true}};
+			reply(id, {{"capabilities", caps}, {"serverInfo", {{"name", "ymm-lsp"}, {"version", "0.1.0"}}}});
+		} else if (method == "initialized") {
+			if (compiler_.empty() && !warnedNoCompiler_) {
+				warnedNoCompiler_ = true;
+				notify("window/showMessage", {{"type", 2}, {"message", "ymm-lsp: no y-- compiler found (set ymm.path, env YMM, or install ymm); diagnostics are off."}});
+			}
+		} else if (method == "shutdown") {
+			shutdown_ = true;
+			reply(id, nullptr);
+		} else if (method == "exit") {
+			exit_ = true;
+		} else if (method == "workspace/didChangeConfiguration") {
+			if (params.contains("settings")) applySettings(params["settings"]);
+			for (auto &p : docs_) scheduleDiagnostics(p.first, true);
+		} else if (method == "textDocument/didOpen") {
+			auto &td = params["textDocument"];
+			auto d = std::make_unique<Doc>();
+			d->uri = td["uri"].get<std::string>();
+			d->path = uriToPath(d->uri);
+			d->version = td.value("version", 0);
+			d->update(td.value("text", ""));
+			std::string uri = d->uri;
+			docs_[uri] = std::move(d);
+			// libraries may have been installed since the last scan
+			if (std::chrono::steady_clock::now() - lastScan_ > std::chrono::seconds(3)) scanLibraries();
+			scheduleDiagnostics(uri, true);
+		} else if (method == "textDocument/didChange") {
+			if (Doc *d = doc(params["textDocument"]["uri"].get<std::string>())) {
+				d->version = params["textDocument"].value("version", d->version);
+				for (auto &c : params["contentChanges"]) {
+					if (c.contains("range")) { // incremental change
+						auto &r = c["range"];
+						int a = d->toOffset(r["start"]["line"].get<int>(), r["start"]["character"].get<int>());
+						int b = d->toOffset(r["end"]["line"].get<int>(), r["end"]["character"].get<int>());
+						std::string t = d->text;
+						t.replace(a, b - a, c["text"].get<std::string>());
+						d->update(t);
+					} else d->update(c["text"].get<std::string>());
+				}
+				if (settings_.onType) scheduleDiagnostics(d->uri, false);
+			}
+		} else if (method == "textDocument/didSave") {
+			scheduleDiagnostics(params["textDocument"]["uri"].get<std::string>(), true);
+		} else if (method == "textDocument/didClose") {
+			std::string uri = params["textDocument"]["uri"].get<std::string>();
+			docs_.erase(uri);
+			due_.erase(uri);
+			diags_.erase(uri);
+			notify("textDocument/publishDiagnostics", {{"uri", uri}, {"diagnostics", json::array()}});
+		} else if (method == "textDocument/completion") {
+			reply(id, onDoc([&](const Doc &d, int l, int c) { return completion(d, l, c); }));
+		} else if (method == "textDocument/hover") {
+			reply(id, onDoc([&](const Doc &d, int l, int c) { return hover(d, l, c); }));
+		} else if (method == "textDocument/signatureHelp") {
+			reply(id, onDoc([&](const Doc &d, int l, int c) { return signatureHelp(d, l, c); }));
+		} else if (method == "textDocument/definition") {
+			reply(id, onDoc([&](const Doc &d, int l, int c) { return definition(d, l, c); }));
+		} else if (method == "textDocument/references") {
+			reply(id, onDoc([&](const Doc &d, int l, int c) { return references(d, l, c); }));
+		} else if (method == "textDocument/documentHighlight") {
+			json refs = onDoc([&](const Doc &d, int l, int c) { return references(d, l, c); });
+			json out = json::array();
+			if (refs.is_array())
+				for (auto &r : refs) out.push_back({{"range", r["range"]}, {"kind", 1}});
+			reply(id, out);
+		} else if (method == "textDocument/documentSymbol") {
+			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+			reply(id, d ? documentSymbols(*d) : json::array());
+		} else if (method == "workspace/symbol") {
+			reply(id, workspaceSymbols(params.value("query", "")));
+		} else if (isRequest) {
+			replyError(id, -32601, "method not supported: " + method);
+		}
+	} catch (const std::exception &e) {
+		if (isRequest) replyError(id, -32603, std::string("internal error: ") + e.what());
+	}
+}
+
+} // namespace ymm

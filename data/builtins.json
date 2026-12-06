@@ -1,0 +1,1683 @@
+{
+ "keywords": [
+  "let",
+  "define",
+  "function",
+  "return",
+  "if",
+  "elif",
+  "else",
+  "for",
+  "while",
+  "do",
+  "then",
+  "break",
+  "continue",
+  "skip",
+  "try",
+  "catch",
+  "finally",
+  "throw",
+  "assert",
+  "switch",
+  "case",
+  "default",
+  "import",
+  "from",
+  "class",
+  "inherits",
+  "const",
+  "lambda",
+  "cached",
+  "delete",
+  "omit",
+  "in",
+  "is",
+  "and",
+  "or",
+  "not",
+  "xor",
+  "nand",
+  "nor",
+  "nxor",
+  "true",
+  "false",
+  "None",
+  "self",
+  "obj",
+  "as"
+ ],
+ "functions": [
+  {
+   "name": "print",
+   "sig": "print(*values)",
+   "doc": "Write the values separated by spaces, without a newline."
+  },
+  {
+   "name": "println",
+   "sig": "println(*values)",
+   "doc": "Write the values separated by spaces, then a newline."
+  },
+  {
+   "name": "input",
+   "sig": "input(prompt?)",
+   "doc": "Read a line from standard input, optionally after printing a prompt."
+  },
+  {
+   "name": "length",
+   "sig": "length(x)",
+   "doc": "Number of elements of a list, string, set, tuple, dict or vector."
+  },
+  {
+   "name": "typeof",
+   "sig": "typeof(x)",
+   "doc": "Name of the type of a value."
+  },
+  {
+   "name": "int",
+   "sig": "int(x)",
+   "doc": "Convert a value to int."
+  },
+  {
+   "name": "bigint",
+   "sig": "bigint(x)",
+   "doc": "Convert a value to an arbitrary-size integer."
+  },
+  {
+   "name": "float",
+   "sig": "float(x)",
+   "doc": "Convert a value to float."
+  },
+  {
+   "name": "bool",
+   "sig": "bool(x)",
+   "doc": "Convert a value to bool."
+  },
+  {
+   "name": "string",
+   "sig": "string(x)",
+   "doc": "Convert a value to a string."
+  },
+  {
+   "name": "range",
+   "sig": "range(start, stop?, step?)",
+   "doc": "Sequence of integers, as in for i in range(0, 10)."
+  },
+  {
+   "name": "list",
+   "sig": "list(x?)",
+   "doc": "Build a list from an iterable, or an empty list."
+  },
+  {
+   "name": "set",
+   "sig": "set(x?)",
+   "doc": "Build a set from an iterable, or an empty set."
+  },
+  {
+   "name": "tuple",
+   "sig": "tuple(x?)",
+   "doc": "Build a tuple from an iterable."
+  },
+  {
+   "name": "dict",
+   "sig": "dict(pairs?)",
+   "doc": "Build a dictionary from pairs, or an empty one."
+  },
+  {
+   "name": "pair",
+   "sig": "pair(key, value)",
+   "doc": "Build a key/value pair."
+  },
+  {
+   "name": "sum",
+   "sig": "sum(list)",
+   "doc": "Sum of the elements of a collection."
+  },
+  {
+   "name": "max",
+   "sig": "max(a, b, ...)",
+   "doc": "Largest of the arguments, or of one collection."
+  },
+  {
+   "name": "min",
+   "sig": "min(a, b, ...)",
+   "doc": "Smallest of the arguments, or of one collection."
+  },
+  {
+   "name": "swap",
+   "sig": "swap(@a, @b)",
+   "doc": "Exchange the values of two variables."
+  },
+  {
+   "name": "isLocked",
+   "sig": "isLocked(x)",
+   "doc": "True if the value is locked against changes."
+  },
+  {
+   "name": "isConst",
+   "sig": "isConst(x)",
+   "doc": "True if the value is constant."
+  },
+  {
+   "name": "exit",
+   "sig": "exit(code?)",
+   "doc": "Stop the program with an exit code."
+  }
+ ],
+ "modules": [
+  {
+   "module": "Events",
+   "doc": "Synthetic keyboard and mouse input injection. Simulates OS-level keyboard and mouse events programmatically.",
+   "functions": [
+    {
+     "name": "key_down",
+     "params": [
+      {
+       "name": "key",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Simulates pressing (but not releasing) a keyboard key.",
+     "sig": "none() key_down(key: int())"
+    },
+    {
+     "name": "key_up",
+     "params": [
+      {
+       "name": "key",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Simulates releasing a keyboard key.",
+     "sig": "none() key_up(key: int())"
+    },
+    {
+     "name": "key_press",
+     "params": [
+      {
+       "name": "key",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Simulates a complete key press (down then up) as a single operation.",
+     "sig": "none() key_press(key: int())"
+    },
+    {
+     "name": "mouse_move",
+     "params": [
+      {
+       "name": "x",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "y",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Moves the mouse cursor to screen coordinates (x, y).",
+     "sig": "none() mouse_move(x: int(), y: int())"
+    },
+    {
+     "name": "mouse_down",
+     "params": [
+      {
+       "name": "button",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Simulates pressing a mouse button without releasing it.",
+     "sig": "none() mouse_down(button: int())"
+    },
+    {
+     "name": "mouse_up",
+     "params": [
+      {
+       "name": "button",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Simulates releasing a mouse button.",
+     "sig": "none() mouse_up(button: int())"
+    },
+    {
+     "name": "mouse_click",
+     "params": [
+      {
+       "name": "button",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Simulates a complete mouse click (button down immediately followed by button up).",
+     "sig": "none() mouse_click(button: int())"
+    },
+    {
+     "name": "mouse_click_every",
+     "params": [
+      {
+       "name": "button",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "interval",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "escape_key",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Repeatedly clicks the given mouse button every interval milliseconds in a blocking loop.",
+     "sig": "none() mouse_click_every(button: int(), interval: int(), escape_key: int())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "FileStream",
+   "doc": "File I/O — open files for reading and writing. A FileStream object exposes Read, ReadLines, Write, Clear, Close, and IsOpen methods on the returned file handle. See ValueTypeDoc/file/file.txt for the full list of file-handle methods.",
+   "functions": [
+    {
+     "name": "Open",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "file()",
+     "doc": "Opens the file at the given path for reading and writing (std::fstream with in|out|ate flags).",
+     "sig": "file() Open(path: string())"
+    },
+    {
+     "name": "SafeOpen",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "fallback",
+       "type": "any() = none()",
+       "optional": false
+      }
+     ],
+     "returns": "file()",
+     "doc": "Attempts to open the file at path.",
+     "sig": "file() SafeOpen(path: string(), fallback: any() = none())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "Math",
+   "doc": "Mathematical functions and physical constants.",
+   "functions": [
+    {
+     "name": "Abs",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "int()|float()|bigint()",
+     "doc": "Returns the absolute value of num.",
+     "sig": "int()|float()|bigint() Abs(num: int()|float()|bigint())"
+    },
+    {
+     "name": "Floor",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Returns the largest integer less than or equal to num.",
+     "sig": "int() Floor(num: int()|float()|bigint())"
+    },
+    {
+     "name": "Ceil",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Returns the smallest integer greater than or equal to num.",
+     "sig": "int() Ceil(num: int()|float()|bigint())"
+    },
+    {
+     "name": "Sqrt",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the square root of num as a float.",
+     "sig": "float() Sqrt(num: int()|float()|bigint())"
+    },
+    {
+     "name": "Cbrt",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the cube root of num as a float using std::cbrt.",
+     "sig": "float() Cbrt(num: int()|float()|bigint())"
+    },
+    {
+     "name": "Sgn",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Returns the sign of num: 1 if num > 0, -1 if num < 0, 0 if num == 0.",
+     "sig": "int() Sgn(num: int()|float()|bigint())"
+    },
+    {
+     "name": "RadToDeg",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Converts num from radians to degrees.",
+     "sig": "float() RadToDeg(num: int()|float()|bigint())"
+    },
+    {
+     "name": "DegToRad",
+     "params": [
+      {
+       "name": "num",
+       "type": "int()|float()|bigint()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Converts num from degrees to radians.",
+     "sig": "float() DegToRad(num: int()|float()|bigint())"
+    },
+    {
+     "name": "MapRange",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "in_min",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "in_max",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "out_min",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "out_max",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Linearly maps num from the input range [in_min, in_max] to the output range [out_min, out_max].",
+     "sig": "float() MapRange(num: float(), in_min: float(), in_max: float(), out_min: float(), out_max: float())"
+    },
+    {
+     "name": "RoundToPower",
+     "params": [
+      {
+       "name": "number",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "power",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "int()|float()",
+     "doc": "Rounds number to the nearest multiple of 10^power.",
+     "sig": "int()|float() RoundToPower(number: float(), power: float())"
+    },
+    {
+     "name": "ConvertToBase",
+     "params": [
+      {
+       "name": "num_str",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "curr_base",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "target_base",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "string()",
+     "doc": "Converts the string representation of a non-negative integer from curr_base to target_base and returns the result as a string.",
+     "sig": "string() ConvertToBase(num_str: string(), curr_base: int(), target_base: int())"
+    },
+    {
+     "name": "Sin",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the sine of num (in radians) using std::sin.",
+     "sig": "float() Sin(num: float())"
+    },
+    {
+     "name": "Cos",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the cosine of num (in radians) using std::cos.",
+     "sig": "float() Cos(num: float())"
+    },
+    {
+     "name": "Tan",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the tangent of num (in radians) using std::tan.",
+     "sig": "float() Tan(num: float())"
+    },
+    {
+     "name": "Sinh",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the hyperbolic sine of num using std::sinh.",
+     "sig": "float() Sinh(num: float())"
+    },
+    {
+     "name": "Cosh",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the hyperbolic cosine of num using std::cosh.",
+     "sig": "float() Cosh(num: float())"
+    },
+    {
+     "name": "Tanh",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the hyperbolic tangent of num using std::tanh.",
+     "sig": "float() Tanh(num: float())"
+    },
+    {
+     "name": "Arcsin",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the arc sine of num in radians using std::asin.",
+     "sig": "float() Arcsin(num: float())"
+    },
+    {
+     "name": "Arccos",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the arc cosine of num in radians using std::acos.",
+     "sig": "float() Arccos(num: float())"
+    },
+    {
+     "name": "Arctan",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the arc tangent of num in radians using std::atan.",
+     "sig": "float() Arctan(num: float())"
+    },
+    {
+     "name": "Atan2",
+     "params": [
+      {
+       "name": "y",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "x",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the arc tangent of y/x using std::atan2, preserving quadrant information.",
+     "sig": "float() Atan2(y: float(), x: float())"
+    },
+    {
+     "name": "Arcsinh",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the inverse hyperbolic sine of num using std::asinh.",
+     "sig": "float() Arcsinh(num: float())"
+    },
+    {
+     "name": "Arccosh",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the inverse hyperbolic cosine of num using std::acosh.",
+     "sig": "float() Arccosh(num: float())"
+    },
+    {
+     "name": "Arctanh",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the inverse hyperbolic tangent of num using std::atanh.",
+     "sig": "float() Arctanh(num: float())"
+    },
+    {
+     "name": "Log",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the natural logarithm (base e) of num using std::log.",
+     "sig": "float() Log(num: float())"
+    },
+    {
+     "name": "Log2",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the base-2 logarithm of num using std::log2.",
+     "sig": "float() Log2(num: float())"
+    },
+    {
+     "name": "Log10",
+     "params": [
+      {
+       "name": "num",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Returns the base-10 logarithm of num using std::log10.",
+     "sig": "float() Log10(num: float())"
+    },
+    {
+     "name": "Gcd",
+     "params": [
+      {
+       "name": "a",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "b",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Greatest common divisor of a and b (always >= 0).",
+     "sig": "int() Gcd(a: int(), b: int())"
+    },
+    {
+     "name": "Lcm",
+     "params": [
+      {
+       "name": "a",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "b",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Least common multiple (0 if either is 0).",
+     "sig": "int() Lcm(a: int(), b: int())"
+    },
+    {
+     "name": "Factorial",
+     "params": [
+      {
+       "name": "n",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "n! computed exactly; the result becomes a bigint when it no longer fits.",
+     "sig": "int() Factorial(n: int())"
+    },
+    {
+     "name": "IsPrime",
+     "params": [
+      {
+       "name": "n",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "bool()",
+     "doc": "True if n is prime (deterministic Miller-Rabin for 64-bit ints).",
+     "sig": "bool() IsPrime(n: int())"
+    },
+    {
+     "name": "Clamp",
+     "params": [
+      {
+       "name": "x",
+       "type": "int()|float()",
+       "optional": false
+      },
+      {
+       "name": "lo",
+       "type": "int()|float()",
+       "optional": false
+      },
+      {
+       "name": "hi",
+       "type": "int()|float()",
+       "optional": false
+      }
+     ],
+     "returns": "int()|float()",
+     "doc": "Returns lo if x < lo, hi if x > hi, else x (the argument itself, keeping its type).",
+     "sig": "int()|float() Clamp(x: int()|float(), lo: int()|float(), hi: int()|float())"
+    },
+    {
+     "name": "Lerp",
+     "params": [
+      {
+       "name": "a",
+       "type": "int()|float()",
+       "optional": false
+      },
+      {
+       "name": "b",
+       "type": "int()|float()",
+       "optional": false
+      },
+      {
+       "name": "t",
+       "type": "int()|float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Linear interpolation a + (b - a) * t.",
+     "sig": "float() Lerp(a: int()|float(), b: int()|float(), t: int()|float())"
+    },
+    {
+     "name": "Hypot",
+     "params": [
+      {
+       "name": "x",
+       "type": "int()|float()",
+       "optional": false
+      },
+      {
+       "name": "y",
+       "type": "int()|float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "sqrt(x*x + y*y) without intermediate overflow.",
+     "sig": "float() Hypot(x: int()|float(), y: int()|float())"
+    },
+    {
+     "name": "Exp",
+     "params": [
+      {
+       "name": "x",
+       "type": "int()|float()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "e raised to the power x.",
+     "sig": "float() Exp(x: int()|float())"
+    },
+    {
+     "name": "Sign",
+     "params": [
+      {
+       "name": "x",
+       "type": "int()|float()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "-1, 0 or 1 according to the sign of x (same as Sgn).",
+     "sig": "int() Sign(x: int()|float())"
+    },
+    {
+     "name": "Trunc",
+     "params": [
+      {
+       "name": "x",
+       "type": "int()|float()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Rounds toward zero.",
+     "sig": "int() Trunc(x: int()|float())"
+    },
+    {
+     "name": "Fib",
+     "params": [
+      {
+       "name": "n",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "The n-th Fibonacci number (Fib(0) = 0, Fib(1) = 1); a bigint when large.",
+     "sig": "int() Fib(n: int())"
+    },
+    {
+     "name": "Comb",
+     "params": [
+      {
+       "name": "n",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "k",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Binomial coefficient n choose k, exact (0 when k > n).",
+     "sig": "int() Comb(n: int(), k: int())"
+    },
+    {
+     "name": "Perm",
+     "params": [
+      {
+       "name": "n",
+       "type": "int()",
+       "optional": false
+      },
+      {
+       "name": "k",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Number of ordered selections n!/(n-k)!, exact (0 when k > n).",
+     "sig": "int() Perm(n: int(), k: int())"
+    },
+    {
+     "name": "Mean",
+     "params": [
+      {
+       "name": "values",
+       "type": "list()|tuple()|set()|range()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Arithmetic mean of the numbers.",
+     "sig": "float() Mean(values: list()|tuple()|set()|range())"
+    },
+    {
+     "name": "Median",
+     "params": [
+      {
+       "name": "values",
+       "type": "list()|tuple()|set()|range()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Middle value; the mean of the two middle values for an even count.",
+     "sig": "float() Median(values: list()|tuple()|set()|range())"
+    },
+    {
+     "name": "Variance",
+     "params": [
+      {
+       "name": "values",
+       "type": "list()|tuple()|set()|range()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Population variance (divides by the count).",
+     "sig": "float() Variance(values: list()|tuple()|set()|range())"
+    },
+    {
+     "name": "StdDev",
+     "params": [
+      {
+       "name": "values",
+       "type": "list()|tuple()|set()|range()",
+       "optional": false
+      }
+     ],
+     "returns": "float()",
+     "doc": "Population standard deviation.",
+     "sig": "float() StdDev(values: list()|tuple()|set()|range())"
+    },
+    {
+     "name": "Product",
+     "params": [
+      {
+       "name": "values",
+       "type": "list()|tuple()|set()|range()",
+       "optional": false
+      }
+     ],
+     "returns": "int()|float()",
+     "doc": "Product of the numbers (1 for none); exact, a bigint on overflow.",
+     "sig": "int()|float() Product(values: list()|tuple()|set()|range())"
+    }
+   ],
+   "values": [
+    {
+     "name": "PI",
+     "type": "float",
+     "doc": "PI = 3.141592653589793 (π)"
+    },
+    {
+     "name": "E",
+     "type": "float",
+     "doc": "E = 2.718281828459045 (Euler's number)"
+    },
+    {
+     "name": "PHI",
+     "type": "float",
+     "doc": "PHI = 1.618033988749894 (Golden ratio)"
+    },
+    {
+     "name": "G",
+     "type": "float",
+     "doc": "G = 6.6743e-11 (Gravitational constant, m³ kg⁻¹ s⁻²)"
+    },
+    {
+     "name": "G_EARTH",
+     "type": "float",
+     "doc": "G_EARTH = 9.80665 (Standard gravity, m/s²)"
+    },
+    {
+     "name": "EPSILON_0",
+     "type": "float",
+     "doc": "EPSILON_0 = 8.8541878128e-12 (Vacuum permittivity, F/m)"
+    },
+    {
+     "name": "PLANCK_H",
+     "type": "float",
+     "doc": "PLANCK_H = 6.62607015e-34 (Planck constant, J·s)"
+    },
+    {
+     "name": "TAU",
+     "type": "float",
+     "doc": "TAU = 6.283185307179586 (2π)"
+    },
+    {
+     "name": "INF",
+     "type": "float",
+     "doc": "INF = inf (positive infinity)"
+    },
+    {
+     "name": "NAN",
+     "type": "float",
+     "doc": "NAN = nan (not a number)"
+    }
+   ]
+  },
+  {
+   "module": "Os",
+   "doc": "Filesystem and process utilities — create, remove, rename, copy, inspect files and directories, change the working directory, read and write environment variables, run shell commands.",
+   "functions": [
+    {
+     "name": "Make",
+     "params": [
+      {
+       "name": "directory",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "filename",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Creates an empty file at directory/filename.",
+     "sig": "none() Make(directory: string(), filename: string())"
+    },
+    {
+     "name": "Remove",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Deletes the file at path using the C standard library std::remove.",
+     "sig": "none() Remove(path: string())"
+    },
+    {
+     "name": "Exists",
+     "params": [
+      {
+       "name": "directory",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "filename",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "bool()",
+     "doc": "Checks whether directory/filename refers to an existing, readable file by attempting to open it with std::ifstream.",
+     "sig": "bool() Exists(directory: string(), filename: string())"
+    },
+    {
+     "name": "ListNames",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "list()",
+     "doc": "If path is a directory, returns a list of filenames (not full paths) of all immediate children of that directory.",
+     "sig": "list() ListNames(path: string())"
+    },
+    {
+     "name": "MkDir",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Creates the directory (and any necessary parent directories) at path using std::filesystem::create_directories.",
+     "sig": "none() MkDir(path: string())"
+    },
+    {
+     "name": "RmDir",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "recursive",
+       "type": "bool() = false",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Removes the directory at path.",
+     "sig": "none() RmDir(path: string(), recursive: bool() = false)"
+    },
+    {
+     "name": "Cwd",
+     "params": [],
+     "returns": "string()",
+     "doc": "Returns the current working directory of the process as an absolute path string.",
+     "sig": "string() Cwd()"
+    },
+    {
+     "name": "Cd",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Changes the process's current working directory to path using std::filesystem::current_path.",
+     "sig": "none() Cd(path: string())"
+    },
+    {
+     "name": "Rename",
+     "params": [
+      {
+       "name": "old",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "new",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Renames (or moves) the file or directory at old to new using std::filesystem::rename.",
+     "sig": "none() Rename(old: string(), new: string())"
+    },
+    {
+     "name": "Env",
+     "params": [
+      {
+       "name": "name",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "string()",
+     "doc": "Returns the value of the environment variable name using std::getenv.",
+     "sig": "string() Env(name: string())"
+    },
+    {
+     "name": "SetEnv",
+     "params": [
+      {
+       "name": "name",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "value",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Sets the environment variable name to value for the current process.",
+     "sig": "none() SetEnv(name: string(), value: string())"
+    },
+    {
+     "name": "Copy",
+     "params": [
+      {
+       "name": "src",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "dst",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Copies the file or directory at src to dst using std::filesystem::copy with the overwrite_existing option.",
+     "sig": "none() Copy(src: string(), dst: string())"
+    },
+    {
+     "name": "FileSize",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Returns the size of the file at path in bytes using std::filesystem::file_size.",
+     "sig": "int() FileSize(path: string())"
+    },
+    {
+     "name": "IsDir",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "bool()",
+     "doc": "Returns true if path refers to an existing directory, false otherwise.",
+     "sig": "bool() IsDir(path: string())"
+    },
+    {
+     "name": "IsFile",
+     "params": [
+      {
+       "name": "path",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "bool()",
+     "doc": "Returns true if path refers to an existing regular file, false otherwise.",
+     "sig": "bool() IsFile(path: string())"
+    },
+    {
+     "name": "Direct",
+     "params": [
+      {
+       "name": "command",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "file",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Runs command in the system shell, redirecting both stdout and stderr into file (using shell redirection \"> file 2>&1\").",
+     "sig": "int() Direct(command: string(), file: string())"
+    },
+    {
+     "name": "Console",
+     "params": [
+      {
+       "name": "command",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "int()",
+     "doc": "Runs command in the system shell using std::system, sending output to the process's standard output.",
+     "sig": "int() Console(command: string())"
+    },
+    {
+     "name": "Exec",
+     "params": [
+      {
+       "name": "command",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "string()",
+     "doc": "Runs command in the system shell via popen and captures the combined stdout output as a string.",
+     "sig": "string() Exec(command: string())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "Random",
+   "doc": "Pseudo-random number generation. The module uses a Mersenne Twister (std::mt19937) seeded from std::random_device at first use. The generator is shared (static) across all calls within one process run.",
+   "functions": [
+    {
+     "name": "RandFloat",
+     "params": [],
+     "returns": "float()",
+     "doc": "Returns a uniformly distributed random float in [0.0, 1.0) using std::uniform_real_distribution<double>(0.0, 1.0) and the shared Mersenne Twister generator.",
+     "sig": "float() RandFloat()"
+    },
+    {
+     "name": "RandChoice",
+     "params": [
+      {
+       "name": "container",
+       "type": "list()|tuple()|string()|set()|range()",
+       "optional": false
+      }
+     ],
+     "returns": "any()",
+     "doc": "Returns a randomly selected element from the container.",
+     "sig": "any() RandChoice(container: list()|tuple()|string()|set()|range())"
+    },
+    {
+     "name": "Shuffle",
+     "params": [
+      {
+       "name": "container",
+       "type": "list()|tuple()|string()",
+       "optional": false
+      }
+     ],
+     "returns": "list()|tuple()|string()",
+     "doc": "Returns a new shuffled copy of the container.",
+     "sig": "list()|tuple()|string() Shuffle(container: list()|tuple()|string())"
+    },
+    {
+     "name": "Sample",
+     "params": [
+      {
+       "name": "container",
+       "type": "list()|tuple()|set()|range()|string()",
+       "optional": false
+      },
+      {
+       "name": "k",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "list()|tuple()|set()|string()",
+     "doc": "Returns k unique elements drawn without replacement from container, as a new collection.",
+     "sig": "list()|tuple()|set()|string() Sample(container: list()|tuple()|set()|range()|string(), k: int())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "Regex",
+   "doc": "Regular expression matching, searching, finding all matches, and replacement using C++ std::regex (ECMAScript syntax by default).",
+   "functions": [
+    {
+     "name": "match",
+     "params": [
+      {
+       "name": "pattern",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "subject",
+       "type": "string()|file()",
+       "optional": false
+      }
+     ],
+     "returns": "bool()",
+     "doc": "Returns true if the entire subject matches the regular expression pattern, false otherwise.",
+     "sig": "bool() match(pattern: string(), subject: string()|file())"
+    },
+    {
+     "name": "search",
+     "params": [
+      {
+       "name": "pattern",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "subject",
+       "type": "string()|file()",
+       "optional": false
+      }
+     ],
+     "returns": "list()",
+     "doc": "Finds the first match of pattern in subject and returns a list of all capture groups.",
+     "sig": "list() search(pattern: string(), subject: string()|file())"
+    },
+    {
+     "name": "find_all",
+     "params": [
+      {
+       "name": "pattern",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "subject",
+       "type": "string()|file()",
+       "optional": false
+      }
+     ],
+     "returns": "list()",
+     "doc": "Finds all non-overlapping matches of pattern in subject and returns each match as a string in a list.",
+     "sig": "list() find_all(pattern: string(), subject: string()|file())"
+    },
+    {
+     "name": "replace",
+     "params": [
+      {
+       "name": "pattern",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "subject",
+       "type": "string()|file()",
+       "optional": false
+      },
+      {
+       "name": "replacement",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "string()",
+     "doc": "Replaces all occurrences of pattern in subject with replacement using std::regex_replace.",
+     "sig": "string() replace(pattern: string(), subject: string()|file(), replacement: string())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "Serial",
+   "doc": "Serial port (UART) communication. Opens a serial port at a given baud rate and returns a handle object with read, write, and close methods.",
+   "functions": [
+    {
+     "name": "open",
+     "params": [
+      {
+       "name": "port",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "baud",
+       "type": "int()",
+       "optional": false
+      }
+     ],
+     "returns": "SerialObj()",
+     "doc": "Opens the serial port at path port with the given baud rate and returns a SerialObj handle.",
+     "sig": "SerialObj() open(port: string(), baud: int())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "System",
+   "doc": "Process-level utilities — exit the interpreter, read command-line arguments, get the process ID, detect the current platform, apply ANSI colour to terminal strings, emit a system beep, and read a single keypress without echoing it.",
+   "functions": [
+    {
+     "name": "Exit",
+     "params": [
+      {
+       "name": "code",
+       "type": "int() = 0",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Terminates the interpreter process immediately with the given exit code by calling C exit().",
+     "sig": "none() Exit(code: int() = 0)"
+    },
+    {
+     "name": "Args",
+     "params": [],
+     "returns": "list()",
+     "doc": "Returns the command-line arguments of the current process as a list of strings.",
+     "sig": "list() Args()"
+    },
+    {
+     "name": "ProcessId",
+     "params": [],
+     "returns": "int()",
+     "doc": "Returns the current process ID.",
+     "sig": "int() ProcessId()"
+    },
+    {
+     "name": "Platform",
+     "params": [],
+     "returns": "string()",
+     "doc": "Returns a lowercase string identifying the host platform.",
+     "sig": "string() Platform()"
+    },
+    {
+     "name": "Color",
+     "params": [
+      {
+       "name": "text",
+       "type": "string()",
+       "optional": false
+      },
+      {
+       "name": "colorName",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "string()",
+     "doc": "Returns text wrapped in ANSI escape codes that produce the given colour when printed to a terminal that supports ANSI sequences.",
+     "sig": "string() Color(text: string(), colorName: string())"
+    },
+    {
+     "name": "Beep",
+     "params": [
+      {
+       "name": "frequency",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "duration",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Emits an audible beep.",
+     "sig": "none() Beep(frequency: float(), duration: float())"
+    },
+    {
+     "name": "ReadKey",
+     "params": [],
+     "returns": "string()",
+     "doc": "Reads a single character from stdin without echoing it to the terminal and without requiring the user to press Enter.",
+     "sig": "string() ReadKey()"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "Time",
+   "doc": "Time utilities — sleep, get current timestamps, format timestamps, and decompose timestamps into calendar components.",
+   "functions": [
+    {
+     "name": "Sleep",
+     "params": [
+      {
+       "name": "milliseconds",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "none()",
+     "doc": "Blocks the current thread for the given number of milliseconds (fractions such as 1.5 are allowed).",
+     "sig": "none() Sleep(milliseconds: float())"
+    },
+    {
+     "name": "Now",
+     "params": [],
+     "returns": "float()",
+     "doc": "Returns the number of seconds elapsed since the Unix epoch (1970-01-01T00:00:00 UTC) as a floating-point value.",
+     "sig": "float() Now()"
+    },
+    {
+     "name": "Clock",
+     "params": [],
+     "returns": "float()",
+     "doc": "Returns the number of milliseconds since an unspecified epoch using std::chrono::high_resolution_clock.",
+     "sig": "float() Clock()"
+    },
+    {
+     "name": "Format",
+     "params": [
+      {
+       "name": "timestamp",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "formatStr",
+       "type": "string()",
+       "optional": false
+      }
+     ],
+     "returns": "string()",
+     "doc": "Converts a Unix timestamp (seconds since the epoch) to a formatted local- time string using strftime.",
+     "sig": "string() Format(timestamp: float(), formatStr: string())"
+    },
+    {
+     "name": "Local",
+     "params": [
+      {
+       "name": "timestamp",
+       "type": "float()",
+       "optional": false
+      }
+     ],
+     "returns": "dict()",
+     "doc": "Decomposes a Unix timestamp (seconds since epoch) into local-time calendar components and returns them as a dictionary.",
+     "sig": "dict() Local(timestamp: float())"
+    }
+   ],
+   "values": []
+  },
+  {
+   "module": "Vector",
+   "doc": "Enables the vector numeric type and exposes a constructor for creating n-dimensional mathematical vectors.",
+   "functions": [
+    {
+     "name": "vector",
+     "params": [
+      {
+       "name": ") vector(x",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "y",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "z",
+       "type": "float()",
+       "optional": false
+      },
+      {
+       "name": "...",
+       "type": "",
+       "optional": true,
+       "variadic": true
+      }
+     ],
+     "returns": "",
+     "doc": "Creates an n-dimensional mathematical vector from the given numeric arguments.",
+     "sig": "vector() vector(x: float(), y: float(), z: float(), ...)"
+    }
+   ],
+   "values": []
+  }
+ ]
+}
