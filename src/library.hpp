@@ -52,6 +52,13 @@ struct Module {
 	const ValueDef *value(const std::string &n) const;
 };
 
+// a method of a built-in value: one overload; types use variables T K V U W bound from the receiver pattern
+struct BuiltinMethod {
+	std::string recv, name, returns; // recv: "list[T]", "seq[T]", "dict[K, V]", "str", ...
+	std::vector<std::string> params; // type texts; "T?" optional, "*T" repeated
+	bool typed = true, mutates = false;
+};
+
 struct BuiltinFn {
 	std::string name, sig, doc;
 	std::vector<std::string> sigs; // overloads (range(end), range(start, end), ...); at least sig
@@ -67,6 +74,11 @@ public:
 	std::vector<const Module *> modules() const;
 	const std::vector<std::string> &keywords() const { return keywords_; }
 	const std::vector<BuiltinFn> &builtinFns() const { return fns_; }
+	// methods of a built-in kind ("str", "list", "tuple", "set", "dict", "int", "float", "range", "vector", "file")
+	const std::vector<BuiltinMethod> *builtinMethods(const std::string &kind) const {
+		auto it = methods_.find(kind);
+		return it == methods_.end() ? nullptr : &it->second;
+	}
 	const BuiltinFn *builtinFn(const std::string &n) const;
 	// Parse one library json text; returns null on bad input.
 	static std::unique_ptr<Module> parseModule(const std::string &jsonText, const std::string &source);
@@ -76,6 +88,7 @@ private:
 	std::map<std::string, std::unique_ptr<Module>> builtinMods_;
 	std::vector<std::string> keywords_;
 	std::vector<BuiltinFn> fns_;
+	std::map<std::string, std::vector<BuiltinMethod>> methods_;
 };
 
 std::string lower(std::string s);

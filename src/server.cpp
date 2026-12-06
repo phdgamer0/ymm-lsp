@@ -406,7 +406,7 @@ static json callItem(const std::string &label, int kind, const std::string &deta
 }
 static Callable noParams;
 
-static void addMembers(json &out, const Target &t, const Doc &d) {
+static void addMembers(json &out, const Target &t, const Doc &d, const Resolver *r = nullptr) {
 	auto add = [&](json j) { out.push_back(std::move(j)); };
 	switch (t.kind) {
 	case Target::ModuleT:
@@ -428,6 +428,21 @@ static void addMembers(json &out, const Target &t, const Doc &d) {
 		break;
 	case Target::EnumT:
 		for (auto &m : t.en->members) add(item(m.first, KEnumMember, m.second));
+		break;
+	case Target::PrimT: // methods of a built-in value: str, list, set, dict, ...
+		if (r) {
+			std::set<std::string> seen;
+			auto *ms = r->builtinMethodsOf(t.name);
+			if (!ms) break;
+			for (auto &m : *ms) {
+				if (!seen.insert(m.name).second) continue;
+				if (!m.typed) { add(callItem(m.name, KMethod, m.name + "()", "", Callable{})); continue; }
+				Callable c = r->methodCallable(m, t.name);
+				std::string detail;
+				for (auto *o : r->methodOverloads(t.name, m.name)) detail += (detail.empty() ? "" : "\n") + r->methodCallable(*o, t.name).label();
+				add(callItem(m.name, KMethod, detail, c.doc, c));
+			}
+		}
 		break;
 	case Target::ObjectT:
 		if (t.cls) {
@@ -482,7 +497,7 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 			Target e = r.exprType(r.exprStartBefore(b), b);
 			if (e.kind != Target::None) t = e;
 		}
-		addMembers(out, t, d);
+		addMembers(out, t, d, &r);
 		return out;
 	}
 	if (prev >= 0 && d.code[prev].is(".") && d.code[prev].end == ws) return out; // member of something unknown
@@ -695,6 +710,25 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 		}
 		return {{"signatures", sigs}, {"activeSignature", activeSig}, {"activeParameter", commas}};
 	}
+	if (t.kind == Target::BuiltinMethodT) {
+		json sigs = json::array();
+		int activeSig = -1, k = 0;
+		for (auto *m : r.methodOverloads(t.recv, t.name)) {
+			if (!m->typed) continue;
+			Callable c = r.methodCallable(*m, t.recv);
+			std::string lb = c.label();
+			auto po = paramOffsets(lb);
+			json ps = json::array();
+			for (auto &o : po) ps.push_back({{"label", json::array({o.first, o.second})}});
+			json one = {{"label", lb}, {"parameters", ps}};
+			if (!c.doc.empty()) one["documentation"] = c.doc;
+			sigs.push_back(one);
+			if (activeSig < 0 && ((int)po.size() > commas || lb.find('*') != std::string::npos)) activeSig = k;
+			k++;
+		}
+		if (sigs.empty()) return nullptr;
+		return {{"signatures", sigs}, {"activeSignature", activeSig < 0 ? 0 : activeSig}, {"activeParameter", commas}};
+	}
 	if (t.kind == Target::BuiltinFnT) {
 		label = t.builtin->sig;
 		docText = t.builtin->doc;
@@ -762,7 +796,7 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 			int m = r.matching(i);
 			if (m < 0 || m == i + 1) continue;
 			Target t = r.calleeAt(i - 1);
-			if (t.kind == Target::None || t.kind == Target::KeywordT) continue;
+			if (t.kind == Target::None || t.kind == Target::KeywordT || t.kind == Target::BuiltinMethodT) continue; // the method table has no parameter names
 			auto argRanges = r.splitArgs(i, m);
 			int argc = (int)argRanges.size();
 			Callable storage;
@@ -823,6 +857,7 @@ json Server::semanticTokens(const Doc &d) {
 			}
 			mods = SMDefaultLibrary; break;
 		case Target::BuiltinFnT: type = STFunction; mods = SMDefaultLibrary; break;
+		case Target::BuiltinMethodT: type = STMethod; mods = SMDefaultLibrary; break;
 		case Target::FieldT: type = STProperty; break;
 		case Target::ValueT: type = afterDot ? STProperty : STVariable; mods = SMReadonly; break;
 		case Target::ObjectT: case Target::PrimT: type = STVariable; break;

@@ -62,7 +62,8 @@ struct Doc {
 
 // What a chain such as `Raylib.Vector2.add` stands for.
 struct Target {
-	enum Kind { None, ModuleT, ClassRef, ObjectT, EnumT, FunctionT, ValueT, EnumMemberT, FieldT, LocalSymT, BuiltinFnT, KeywordT, PrimT } kind = None;
+	enum Kind { None, ModuleT, ClassRef, ObjectT, EnumT, FunctionT, ValueT, EnumMemberT, FieldT, LocalSymT, BuiltinFnT, KeywordT, PrimT, BuiltinMethodT } kind = None;
+	// BuiltinMethodT: method `name` of a built-in value of type `recv` ("set[int]")
 	// PrimT: a value of a plain type (int, float, str, bool, list[Vector2], ...) named in `name`
 	const Module *mod = nullptr;
 	const ClassDef *cls = nullptr;   // library class (ClassRef / ObjectT)
@@ -74,6 +75,7 @@ struct Target {
 	int localSym = -1;
 	std::string name, qualifier, text, doc; // text: signature for hover
 	bool ctor = false;               // FunctionT is a constructor call
+	std::string recv;
 };
 
 class Resolver {
@@ -130,8 +132,15 @@ public:
 	static bool isArithmetic(const Token &t);
 	// Last token of the operand (unary, primary, .name, calls, indexes) that starts at start
 	int operandEnd(int start, int end) const;
+	// Built-in methods: the kind of a value type ("list[int]" -> "list"), the overloads named `name`, an overload's
+	// view with the receiver's types filled in, and its result type
+	static std::string valueKind(const std::string &type);
+	std::vector<const BuiltinMethod *> methodOverloads(const std::string &recvType, const std::string &name) const;
+	const std::vector<BuiltinMethod> *builtinMethodsOf(const std::string &recvType) const { return lib.builtinMethods(valueKind(recvType)); }
+	Callable methodCallable(const BuiltinMethod &m, const std::string &recvType) const;
+	std::string methodResult(const BuiltinMethod &m, const std::string &recvType) const;
 	// The type a call of `callee` produces
-	Target callOf(const Target &callee, int depth) const;
+	Target callOf(const Target &callee, int depth, int argc = -1) const;
 
 private:
 	Target member(const Target &base, const std::string &name) const;

@@ -1,5 +1,7 @@
 #include "analysis.hpp"
 #include <algorithm>
+#include <map>
+#include <regex>
 #include <set>
 
 namespace ymm {
@@ -365,6 +367,10 @@ static std::string stripType(std::string r) {
 Target Resolver::member(const Target &base, const std::string &name) const {
 	Target t;
 	t.name = name;
+	if (base.kind == Target::PrimT) { // a method of a built-in value
+		if (!methodOverloads(base.name, name).empty()) { t.kind = Target::BuiltinMethodT; t.recv = base.name; }
+		return t;
+	}
 	switch (base.kind) {
 	case Target::ModuleT: {
 		const Module *m = base.mod;
@@ -612,9 +618,23 @@ std::string Resolver::typeName(const Target &t) const {
 	return "";
 }
 
-Target Resolver::callOf(const Target &callee, int depth) const {
+Target Resolver::callOf(const Target &callee, int depth, int argc) const {
 	Target none;
 	if (depth > 6) return none;
+	if (callee.kind == Target::BuiltinMethodT) {
+		auto ovs = methodOverloads(callee.recv, callee.name);
+		const BuiltinMethod *pick = nullptr;
+		for (auto *m : ovs) { // the overload taking argc arguments
+			if (!m->typed) continue;
+			int req = 0, max = 0;
+			bool var = false;
+			for (auto &p : m->params) { if (!p.empty() && p[0] == '*') var = true; else { max++; if (p.back() != '?') req++; } }
+			if (argc < 0 || (argc >= req && (var || argc <= max))) { pick = m; break; }
+		}
+		if (!pick) return none;
+		std::string r = methodResult(*pick, callee.recv);
+		return r.empty() ? none : typeFromText(r, nullptr);
+	}
 	if (callee.kind == Target::PrimT && (callee.name.rfind("function(", 0) == 0)) {
 		int depthB = 0;
 		for (size_t k = 0; k + 1 < callee.name.size(); k++) {
@@ -806,12 +826,7 @@ Target Resolver::exprType(int start, int end, int depth) const {
 postfix:
 	while (i <= end && cur.kind != Target::None) {
 		if (c[i].is(".") && i + 1 <= end && c[i + 1].kind == Tok::Ident) {
-			if (cur.kind == Target::PrimT || cur.kind == Target::FieldT || cur.kind == Target::ValueT) {
-				std::string n = c[i + 1].text;
-				// str and list methods the language has; their results are of known kinds
-				if (cur.name == "str" && (n == "upper" || n == "lower" || n == "strip" || n == "replace" || n == "join")) { i += 2; continue; }
-				return none;
-			}
+			if (cur.kind == Target::FieldT || cur.kind == Target::ValueT) return none;
 			Target base = cur;
 			cur = member(cur, c[i + 1].text);
 			if (cur.kind == Target::LocalSymT && base.kind == Target::ObjectT && base.localClass >= 0 && doc.syms[cur.localSym].kind == SymKind::Field) {
@@ -822,7 +837,7 @@ postfix:
 		} else if (c[i].is("(")) {
 			int m = matching(i);
 			if (m < 0) return none;
-			cur = callOf(cur, depth + 1);
+			cur = callOf(cur, depth + 1, (int)splitArgs(i, m).size());
 			i = m + 1;
 		} else if (c[i].is("[")) {
 			int m = matching(i);
@@ -1368,13 +1383,90 @@ static Callable sigCallable(const std::string &name, const std::string &doc, con
 	return c;
 }
 
+std::string Resolver::valueKind(const std::string &type) {
+	std::string b = type.substr(0, type.find('['));
+	if (b == "string") b = "str";
+	if (b == "bool") b = "int";
+	return b;
+}
+
+std::vector<const BuiltinMethod *> Resolver::methodOverloads(const std::string &recvType, const std::string &name) const {
+	std::vector<const BuiltinMethod *> out;
+	auto *ms = lib.builtinMethods(valueKind(recvType));
+	if (!ms) return out;
+	for (auto &m : *ms)
+		if (m.name == name) out.push_back(&m);
+	return out;
+}
+
+// binds the variables of a receiver pattern ("dict[K, V]", "seq[list[U]]") against an actual type ("dict[str, int]")
+static void bindVars(const std::string &pat, const std::string &act, std::map<std::string, std::string> &b) {
+	auto trim = [](std::string x) {
+		size_t a = x.find_first_not_of(' '), e = x.find_last_not_of(' ');
+		return a == std::string::npos ? std::string() : x.substr(a, e - a + 1);
+	};
+	std::string p = trim(pat), a = trim(act);
+	if (p.size() == 1 && std::isupper((unsigned char)p[0])) { if (!a.empty() && !b.count(p)) b[p] = a; return; }
+	size_t pb = p.find('['), ab = a.find('[');
+	if (pb == std::string::npos || ab == std::string::npos) return;
+	std::string pbase = p.substr(0, pb), abase = a.substr(0, ab);
+	auto pargs = splitTypes(p.substr(pb + 1, p.size() - pb - 2)), aargs = splitTypes(a.substr(ab + 1, a.size() - ab - 2));
+	if (pbase == "seq" && abase == "tuple") { // a tuple's elements must agree to bind T
+		for (auto &x : aargs) if (x != aargs[0]) return;
+		aargs.resize(1);
+	} else if (pbase != abase && !(pbase == "seq" && abase == "list") && !(pbase == "iter")) return;
+	for (size_t k = 0; k < pargs.size() && k < aargs.size(); k++) bindVars(pargs[k], aargs[k], b);
+}
+
+static std::string substVars(const std::string &t, const std::map<std::string, std::string> &b, const std::string &self) {
+	std::string out;
+	for (size_t k = 0; k < t.size(); k++) {
+		bool word = std::isupper((unsigned char)t[k]) && (k == 0 || !std::isalnum((unsigned char)t[k - 1])) &&
+		            (k + 1 >= t.size() || !std::isalnum((unsigned char)t[k + 1]));
+		if (word && b.count(std::string(1, t[k]))) out += b.at(std::string(1, t[k]));
+		else out += t[k];
+	}
+	if (out == "self") return self;
+	return out;
+}
+
+Callable Resolver::methodCallable(const BuiltinMethod &m, const std::string &recvType) const {
+	std::map<std::string, std::string> b;
+	bindVars(m.recv, recvType, b);
+	Callable c;
+	c.name = m.name;
+	for (auto &p : m.params) {
+		Param q;
+		std::string t = p;
+		if (!t.empty() && t[0] == '*') { q.variadic = true; t = t.substr(1); }
+		if (!t.empty() && t.back() == '?') { q.optional = true; t.pop_back(); }
+		q.name = substVars(t, b, recvType); // no parameter names in the table: the type stands for it
+		c.params.push_back(q);
+	}
+	c.returns = methodResult(m, recvType);
+	c.doc = std::string(m.mutates ? "Changes the " + valueKind(recvType) + " in place." : "");
+	return c;
+}
+
+std::string Resolver::methodResult(const BuiltinMethod &m, const std::string &recvType) const {
+	if (!m.typed) return "";
+	std::map<std::string, std::string> b;
+	bindVars(m.recv, recvType, b);
+	std::string r = substVars(m.returns, b, recvType);
+	// variables left unbound: drop the element part ("list[U]" -> "list"), a bare one is unknown
+	static const std::regex unbound(R"(\[[^\[\]]*\b[TKVUW]\b[^\[\]]*\])");
+	for (int k = 0; k < 4; k++) r = std::regex_replace(r, unbound, "");
+	if (r.size() == 1 && std::isupper((unsigned char)r[0])) return "";
+	return r;
+}
+
 Target Resolver::calleeAt(int idx) const {
 	auto &c = doc.code;
 	Target t = resolve(chainEndingAt(idx), idx);
 	if (t.kind != Target::None && !(t.kind == Target::LocalSymT && doc.syms[t.localSym].kind != SymKind::Function && doc.syms[t.localSym].kind != SymKind::Method)) return t;
 	if (idx >= 2 && c[idx - 1].is(".")) {
 		Target base = exprType(exprStartBefore(idx - 2), idx - 2);
-		if (base.kind == Target::ObjectT || base.kind == Target::ModuleT || base.kind == Target::ClassRef || base.kind == Target::EnumT)
+		if (base.kind == Target::ObjectT || base.kind == Target::ModuleT || base.kind == Target::ClassRef || base.kind == Target::EnumT || base.kind == Target::PrimT)
 			return member(base, c[idx].text);
 	}
 	return t;
@@ -1395,6 +1487,15 @@ const Callable *Resolver::callable(const Target &t, Callable &storage, int argc)
 	};
 	if (t.kind == Target::BuiltinFnT && t.builtin) {
 		storage = builtinCallable(*t.builtin, argc);
+		return &storage;
+	}
+	if (t.kind == Target::BuiltinMethodT) {
+		auto ovs = methodOverloads(t.recv, t.name);
+		if (ovs.empty() || !ovs[0]->typed) return nullptr;
+		const BuiltinMethod *pick = ovs[0];
+		for (auto *m : ovs)
+			if (argc >= 0 && (int)m->params.size() == argc) { pick = m; break; }
+		storage = methodCallable(*pick, t.recv);
 		return &storage;
 	}
 	if (t.kind == Target::LocalSymT && t.localSym >= 0) {

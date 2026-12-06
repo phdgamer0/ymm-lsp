@@ -1692,5 +1692,3504 @@
    ],
    "values": []
   }
- ]
+ ],
+ "methods": {
+  "bigint": [
+   {
+    "recv": "bigint",
+    "name": "round",
+    "params": [],
+    "returns": "bigint",
+    "mutates": false
+   }
+  ],
+  "dict": [
+   {
+    "recv": "dict[K, V]",
+    "name": "get",
+    "params": [
+     "K"
+    ],
+    "returns": "V | None",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "get",
+    "params": [
+     "K",
+     "V"
+    ],
+    "returns": "V",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "get_default",
+    "params": [
+     "K",
+     "V"
+    ],
+    "returns": "V",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "clear",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "update",
+    "params": [
+     "dict[K, V]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "pop",
+    "params": [
+     "K"
+    ],
+    "returns": "V",
+    "mutates": true
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "merge",
+    "params": [
+     "dict[K, V]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "get_or_insert",
+    "params": [
+     "K",
+     "V"
+    ],
+    "returns": "V",
+    "mutates": true
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "keys",
+    "params": [],
+    "returns": "list[K]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "values",
+    "params": [],
+    "returns": "list[V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "items",
+    "params": [],
+    "returns": "list[tuple[K, V]]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "copy",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "count",
+    "params": [
+     "function[(K, V) -> bool]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "all",
+    "params": [
+     "function[(K, V) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "any",
+    "params": [
+     "function[(K, V) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "filter_keys",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "filter_values",
+    "params": [
+     "function[(V) -> bool]"
+    ],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "find_key",
+    "params": [
+     "V"
+    ],
+    "returns": "K | None",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "has_key",
+    "params": [
+     "K"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "has_value",
+    "params": [
+     "V"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "invert",
+    "params": [],
+    "returns": "dict[V, K]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "is_empty",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "key_of_max",
+    "params": [],
+    "returns": "K",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "key_of_min",
+    "params": [],
+    "returns": "K",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "map_keys",
+    "params": [
+     "function[(K) -> U]"
+    ],
+    "returns": "dict[U, V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "map_values",
+    "params": [
+     "function[(V) -> U]"
+    ],
+    "returns": "dict[K, U]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "merge_with",
+    "params": [
+     "dict[K, V]",
+     "function[(V, V) -> V]"
+    ],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "sorted_by_value",
+    "params": [],
+    "returns": "list[tuple[K, V]]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "sorted_by_value",
+    "params": [
+     "bool"
+    ],
+    "returns": "list[tuple[K, V]]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "sorted_keys",
+    "params": [],
+    "returns": "list[K]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "to_list",
+    "params": [],
+    "returns": "list[tuple[K, V]]",
+    "mutates": false
+   }
+  ],
+  "file": [
+   {
+    "recv": "file",
+    "name": "IsOpen",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "Write",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "Clear",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "Read",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "ReadLines",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "Close",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   }
+  ],
+  "float": [
+   {
+    "recv": "num",
+    "name": "abs",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "bit_count",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "bit_length",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "ceil",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "floor",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "trunc",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "float",
+    "name": "round",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "float",
+    "name": "round",
+    "params": [
+     "int"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "clamp",
+    "params": [
+     "self",
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "degrees",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "radians",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "digit_sum",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "digits",
+    "params": [],
+    "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "factorial",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "gcd",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "lcm",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_between",
+    "params": [
+     "num",
+     "num"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_even",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_odd",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_prime",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_integer",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_inf",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_nan",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "lerp",
+    "params": [
+     "num",
+     "num"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "percent_of",
+    "params": [
+     "num"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "float",
+    "name": "pow",
+    "params": [
+     "num"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "sign",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "sqrt",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_base",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_binary",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_hex",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_octal",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_string",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_string",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   }
+  ],
+  "int": [
+   {
+    "recv": "num",
+    "name": "abs",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "bit_count",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "bit_length",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "ceil",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "floor",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "trunc",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "int",
+    "name": "round",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "int",
+    "name": "round",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "clamp",
+    "params": [
+     "self",
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "degrees",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "radians",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "digit_sum",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "digits",
+    "params": [],
+    "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "int",
+    "name": "divmod",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[int, int]",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "factorial",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "gcd",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "lcm",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_between",
+    "params": [
+     "num",
+     "num"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_even",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_odd",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_prime",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_integer",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_inf",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "is_nan",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "lerp",
+    "params": [
+     "num",
+     "num"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "percent_of",
+    "params": [
+     "num"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "int",
+    "name": "pow",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "sign",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "sqrt",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "int",
+    "name": "times",
+    "params": [
+     "function[(int) -> None]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_base",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_binary",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_hex",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_octal",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_string",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "to_string",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   }
+  ],
+  "list": [
+   {
+    "recv": "list[T]",
+    "name": "get",
+    "params": [
+     "int"
+    ],
+    "returns": "T | None",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "get",
+    "params": [
+     "int",
+     "T"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "count",
+    "params": [
+     "T"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "index",
+    "params": [
+     "T"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "sum",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "min",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "max",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "average",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "median",
+    "params": [],
+    "returns": "T | float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "mode",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "stddev",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "variance",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "product",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "minmax",
+    "params": [],
+    "returns": "tuple[T, T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "join",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "join",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "first",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "last",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "is_empty",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "is_sorted",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "contains",
+    "params": [
+     "T"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "contains_all",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "contains_any",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "starts_with",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "ends_with",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "all",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "any",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "none",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "all",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "any",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "none",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "All_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "Any_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "None_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "One_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "binary_search",
+    "params": [
+     "T"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "find",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "T | None",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "find_index",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "find_last",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "index_of_all",
+    "params": [
+     "T"
+    ],
+    "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "max_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "min_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "sum_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "U",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "count_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "dict[U, int]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "group_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "dict[U, list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "fold",
+    "params": [
+     "U",
+     "function[(U, T) -> U]"
+    ],
+    "returns": "U",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "reduce",
+    "params": [
+     "function[(T, T) -> T]"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "reduce",
+    "params": [
+     "U",
+     "function[(U, T) -> U]"
+    ],
+    "returns": "U",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "scan",
+    "params": [
+     "function[(U, T) -> U]",
+     "U"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "each",
+    "params": [
+     "function[(T) -> None]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "partition",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "to_list",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "to_set",
+    "params": [],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[tuple[K, V]]",
+    "name": "to_dict",
+    "params": [],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "chunk",
+    "params": [
+     "int"
+    ],
+    "returns": "list[list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "copy",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "seq[list[U]]",
+    "name": "transpose",
+    "params": [],
+    "returns": "list[list[U]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "enumerate",
+    "params": [],
+    "returns": "list[tuple[int, T]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "pairs",
+    "params": [],
+    "returns": "list[tuple[T, T]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "windows",
+    "params": [
+     "int"
+    ],
+    "returns": "list[list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "sample",
+    "params": [
+     "int"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "cumsum",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "diff",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "zip",
+    "params": [
+     "iter[U]"
+    ],
+    "returns": "list[tuple[T, U]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[list[U]]",
+    "name": "flatten",
+    "params": [],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "flatten",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "sorted",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "sorted",
+    "params": [
+     "bool"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "sorted_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "reversed",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "map",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "flat_map",
+    "params": [
+     "function[(T) -> list[U]]"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "select",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "reject",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "filter",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "take",
+    "params": [
+     "int"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "drop",
+    "params": [
+     "int"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "take_while",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "drop_while",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "compact",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "insert",
+    "params": [
+     "int",
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "remove",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "clear",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "extend",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "shuffle",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "rotate",
+    "params": [
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "unique",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "fill",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "reverse",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "reverse",
+    "params": [
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "append",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "sort",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "sort",
+    "params": [
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "sort_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "dedup",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "insert_sorted",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "interleave",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "intersperse",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "remove_all",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "remove_if",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "repeat",
+    "params": [
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "retain",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "swap",
+    "params": [
+     "int",
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "resize",
+    "params": [
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "reserve",
+    "params": [
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "pop",
+    "params": [],
+    "returns": "T",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "pop",
+    "params": [
+     "int"
+    ],
+    "returns": "T",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "MaxHeapify",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "MinHeapify",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "MaxHeapPop",
+    "params": [],
+    "returns": "T",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "MinHeapPop",
+    "params": [],
+    "returns": "T",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "MaxHeapPush",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "MinHeapPush",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list",
+    "name": "to_tuple",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   }
+  ],
+  "range": [
+   {
+    "recv": "range",
+    "name": "min",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "range",
+    "name": "max",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "range",
+    "name": "step",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   }
+  ],
+  "set": [
+   {
+    "recv": "set[T]",
+    "name": "add",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "remove",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "discard",
+    "params": [
+     "T"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "pop",
+    "params": [],
+    "returns": "T",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "clear",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "add_all",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "remove_all",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "set[T]",
+    "name": "union",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "intersection",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "difference",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "symmetric_difference",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "issubset",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "issuperset",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "isdisjoint",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "is_subset",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "is_superset",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "is_disjoint",
+    "params": [
+     "set[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "join",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "all",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "any",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "copy",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "filter",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "is_empty",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "max",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "min",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "sum",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "to_list",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   }
+  ],
+  "str": [
+   {
+    "recv": "str",
+    "name": "capitalize",
+    "params": [
+     "bool?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "casefold",
+    "params": [
+     "bool?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "lower",
+    "params": [
+     "bool?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "upper",
+    "params": [
+     "bool?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "swapcase",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "title",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "reverse",
+    "params": [
+     "bool?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "sort",
+    "params": [
+     "bool?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "camel_case",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "snake_case",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "kebab_case",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "slug",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "squeeze",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "dedent",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "escape",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "unescape",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "trim",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "trim_left",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "trim_right",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "strip",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "lstrip",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "rstrip",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "center",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "ljust",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "rjust",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "pad_left",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "pad_right",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "zfill",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "replace",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "replace_first",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "replace_last",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "remove",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "remove_prefix",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "remove_suffix",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "insert",
+    "params": [
+     "int",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "append",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "indent",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "wrap",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "truncate",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "truncate",
+    "params": [
+     "int",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "ascii",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "repeat",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "reserve",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "resize",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "count",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "count",
+    "params": [
+     "str",
+     "int",
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "index",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "find",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "rfind",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "endswith",
+    "params": [
+     "str"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "startswith",
+    "params": [
+     "str"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "starts_with",
+    "params": [
+     "str"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "ends_with",
+    "params": [
+     "str"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "contains",
+    "params": [
+     "str"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isalnum",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isalpha",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isdecimal",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "islower",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isupper",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isdigit",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isnumeric",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "isspace",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_alnum",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_alpha",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_digit",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_lower",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_numeric",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_palindrome",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_space",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "is_upper",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "chars",
+    "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "split",
+    "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "split",
+    "params": [
+     "str"
+    ],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "words",
+    "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "lines",
+    "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "bytes",
+    "params": [],
+    "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "char_codes",
+    "params": [],
+    "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "partition",
+    "params": [
+     "str"
+    ],
+    "returns": "tuple[str, str, str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "rpartition",
+    "params": [
+     "str"
+    ],
+    "returns": "tuple[str, str, str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "split_at",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[str, str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "after",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "before",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "between",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "common_prefix",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "levenshtein",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "to_int",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "to_int",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "to_float",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "All_Of",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "Any_Of",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "None_Of",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "One_Of",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "select",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "reject",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "map",
+    "params": [
+     "function[(str) -> str]"
+    ],
+    "returns": "str",
+    "mutates": false
+   }
+  ],
+  "tuple": [
+   {
+    "recv": "seq[T]",
+    "name": "count",
+    "params": [
+     "T"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "index",
+    "params": [
+     "T"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "sum",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "min",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "max",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "average",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "median",
+    "params": [],
+    "returns": "T | float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "mode",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "stddev",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "variance",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "product",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "minmax",
+    "params": [],
+    "returns": "tuple[T, T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "join",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "join",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "first",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "last",
+    "params": [],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "is_empty",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "is_sorted",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "contains",
+    "params": [
+     "T"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "contains_all",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "contains_any",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "starts_with",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "ends_with",
+    "params": [
+     "iter[T]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "all",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "any",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "none",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "all",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "any",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "none",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "All_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "Any_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "None_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "One_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "binary_search",
+    "params": [
+     "T"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "find",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "T | None",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "find_index",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "find_last",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "index_of_all",
+    "params": [
+     "T"
+    ],
+    "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "max_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "min_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "sum_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "U",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "count_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "dict[U, int]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "group_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "dict[U, list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "fold",
+    "params": [
+     "U",
+     "function[(U, T) -> U]"
+    ],
+    "returns": "U",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "reduce",
+    "params": [
+     "function[(T, T) -> T]"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "reduce",
+    "params": [
+     "U",
+     "function[(U, T) -> U]"
+    ],
+    "returns": "U",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "scan",
+    "params": [
+     "function[(U, T) -> U]",
+     "U"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "each",
+    "params": [
+     "function[(T) -> None]"
+    ],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "partition",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "to_list",
+    "params": [],
+    "returns": "list[T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "to_set",
+    "params": [],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[tuple[K, V]]",
+    "name": "to_dict",
+    "params": [],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "chunk",
+    "params": [
+     "int"
+    ],
+    "returns": "list[list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "copy",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "seq[list[U]]",
+    "name": "transpose",
+    "params": [],
+    "returns": "list[list[U]]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "sample",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "cumsum",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "diff",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "drop",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "drop_while",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "enumerate",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "filter",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "flat_map",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "pairs",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "reverse",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "reversed",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "sorted",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "sorted_by",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "take",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "take_while",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "to_tuple",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "windows",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "tuple",
+    "name": "zip",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   }
+  ],
+  "vector": [
+   {
+    "recv": "vector",
+    "name": "dimension",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "magnitude",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "vector_reversal",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "expand",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "shrink",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "unitVec",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "projectOnto",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "dot",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   },
+   {
+    "recv": "vector",
+    "name": "cross",
+    "params": null,
+    "returns": "",
+    "mutates": false
+   }
+  ]
+ }
 }

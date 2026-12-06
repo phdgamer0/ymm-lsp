@@ -363,6 +363,21 @@ check(got == [(5, "argument 1 (button) of Raylib.Mouse.is_button_down must be Mo
 hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("enum.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 7, "character": 0}}})["result"]
 check((2, ": Key") in {(h["position"]["line"], h["label"]) for h in hints}, "key_pressed() gives a Key")
 
+# methods of built-in values, typed from the language's signature table
+src11 = ('define function f(): {\n'
+         '   let g := {(0, 0), (0, 1)}\n'
+         '   g.\n'
+         '   let p = g.pop()\n'
+         '   let s = "a,b".split(",")\n'
+         '   let ks = {"a": 1}.keys()\n'
+         '}\n')
+open_doc("meth.ymm", src11)
+c = labels(request("textDocument/completion", td("meth.ymm", 2, 5)))
+check({"add", "union", "intersection", "discard"} <= set(c), "completion lists set methods")
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("meth.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 7, "character": 0}}})["result"]
+hl = {(h["position"]["line"], h["label"]) for h in hints}
+check({(3, ": tuple[int, int]"), (4, ": list[str]"), (5, ": list[str]")} <= hl, "results of built-in methods are typed (%s)" % sorted(hl))
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

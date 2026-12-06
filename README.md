@@ -14,6 +14,11 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   `w: Window`, `for v in list`, a method or function result (also `a.b().`), a local function's `return`, a local
   class (`self.` inside methods too). Fields come from a class doc text "fields a, b". Functions, methods and classes
   are inserted as snippets with their required parameters (`draw_circle(${1:centerX}, ...)`; Tab goes to the next).
+- Methods of built-in values (`str`, `list`, `tuple`, `set`, `dict`, `int`, `float`, `range`, `vector`, file) in
+  completion, signature help (every overload) and types, with the receiver's element types filled in
+  (`g.union(...)` on a `set[tuple[int, int]]` gives a `set[tuple[int, int]]`). The table is generated from the
+  language's strict signature rows (`y---lang/src/strict_sigs.cpp`) and `ymm --dump-methods`:
+  `python3 scripts/gen_methods.py ../y---lang` writes `data/builtins.json` (then rerun `cmake`).
 - Semantic tokens: modules (`namespace`), classes, enums, enum members, functions, methods, properties, parameters
   and variables, with `defaultLibrary` on library names, so editors color `Raylib.Window(...)` and `win.draw_circle`.
 - Formatting (whole document and range): indentation by `{ ( [` nesting, lines under `#public:` / `#private:` /

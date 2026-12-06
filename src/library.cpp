@@ -157,6 +157,19 @@ Library::Library() {
 		if (b.sigs.empty()) b.sigs.push_back(b.sig);
 		fns_.push_back(b);
 	}
+	if (j.contains("methods") && j["methods"].is_object())
+		for (auto &kv : j["methods"].items())
+			for (auto &m : kv.value()) {
+				BuiltinMethod bm;
+				bm.recv = str(m, "recv");
+				bm.name = str(m, "name");
+				bm.returns = str(m, "returns");
+				bm.mutates = m.value("mutates", false);
+				if (m.contains("params") && m["params"].is_array())
+					for (auto &p : m["params"]) bm.params.push_back(p.get<std::string>());
+				else bm.typed = false;
+				methods_[kv.key()].push_back(bm);
+			}
 	for (auto &m : j["modules"]) {
 		auto mod = parseModule(m.dump(), "builtin");
 		if (mod) builtinMods_[lower(mod->name)] = std::move(mod);
