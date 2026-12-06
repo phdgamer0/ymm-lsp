@@ -127,16 +127,17 @@ void Server::applySettings(const json &s) {
 }
 
 void Server::scanLibraries() {
+	// the first directory that has a module wins: settings, YMM_LIB_PATH and the workspace before the installed ones
 	std::vector<std::string> dirs;
-	if (const char *home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.yenv/lib");
-	for (auto &f : folders_)
-		for (const char *sub : {"", "build", "lib", "docs"}) dirs.push_back(sub[0] ? f + "/" + sub : f);
+	for (auto &p : settings_.libraryPaths) dirs.push_back(p);
 	if (const char *e = std::getenv("YMM_LIB_PATH")) {
 		std::stringstream ss(e);
 		std::string d;
 		while (std::getline(ss, d, ':')) dirs.push_back(d);
 	}
-	for (auto &p : settings_.libraryPaths) dirs.push_back(p);
+	for (auto &f : folders_)
+		for (const char *sub : {"", "build", "lib", "docs"}) dirs.push_back(sub[0] ? f + "/" + sub : f);
+	if (const char *home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.yenv/lib");
 	lib_.scan(dirs);
 	lastScan_ = std::chrono::steady_clock::now();
 }
@@ -192,7 +193,7 @@ static std::vector<std::string> typeAlternatives(const std::string &t) {
 }
 
 // false only when the argument's type is known and none of the parameter's types takes it
-static bool accepts(const Resolver &r, const Doc &d, const Target &arg, const std::string &param) {
+static bool accepts(const Library &lib, const Resolver &r, const Doc &d, const Target &arg, const std::string &param) {
 	if (param.empty() || param.find("function(") == 0) return true;
 	std::vector<std::string> argNames; // the argument's type and, for objects, its parents
 	if (arg.kind == Target::PrimT) {
@@ -212,11 +213,18 @@ static bool accepts(const Resolver &r, const Doc &d, const Target &arg, const st
 	const std::string &a = argNames[0];
 	if (a == "None" || a == "range" || a == "any" || a == "NoType") return true;
 	(void)r;
+	// a library enum is an int with a name: ints go both ways (the library checks the value)
+	auto isEnum = [&](const std::string &n) {
+		for (auto *m : lib.modules())
+			if (m->enumDef(n)) return true;
+		return false;
+	};
 	for (auto &alt : typeAlternatives(param)) {
 		std::string b = typeBase(alt);
 		if (b.empty() || b == "any" || b == "NoType" || b == "object") return true;
 		for (auto &n : argNames)
 			if (n == b) return true;
+		if ((a == "int" && isEnum(b)) || (isEnum(a) && (b == "int" || b == "float" || b == "num"))) return true;
 		bool numA = a == "int" || a == "bool" || a == "float" || a == "bigint", numB = b == "int" || b == "float" || b == "num" || b == "bigint" || b == "bool";
 		if (numA && numB && !(a == "float" && (b == "int" || b == "bigint" || b == "bool"))) return true; // a bool is a number; a float is not an int
 	}
@@ -291,7 +299,7 @@ json Server::typeDiagnostics(const Doc &d) {
 			for (size_t k = 0; k < args.size() && !ps.empty(); k++) {
 				auto &p = ps[std::min(k, ps.size() - 1)];
 				if (k >= ps.size() && !p.variadic) break;
-				if (accepts(r, d, argTypes[k], p.type)) continue;
+				if (accepts(lib_, r, d, argTypes[k], p.type)) continue;
 				std::string got = argTypes[k].kind == Target::PrimT ? argTypes[k].name : r.typeName(argTypes[k]);
 				iss.push_back({args[k].first, args[k].second, "argument " + std::to_string(k + 1) + " (" + p.name + ") of " + fname + " must be " + p.type + ", not " + got});
 			}

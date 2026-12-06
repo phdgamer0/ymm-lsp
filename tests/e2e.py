@@ -348,6 +348,21 @@ src9 = 'import Raylib\ndefine function f(@keyboard: Keyboard): {\n   keyboard.\n
 open_doc("kb.ymm", src9)
 check({"is_down", "is_pressed"} <= set(labels(request("textDocument/completion", td("kb.ymm", 2, 12)))), "completion lists a class's statics on an object (Keyboard)")
 
+# enum results and parameters: Key from key_pressed(); an int literal is fine where a Key is asked
+src10 = ('import Raylib\n'
+         'define function f(@keyboard: Keyboard): {\n'
+         '   let k = keyboard.key_pressed()\n'
+         '   let a = Raylib.Keyboard.is_down(65)\n'
+         '   let b = Raylib.Keyboard.is_down(k)\n'
+         '   let c = Raylib.Mouse.is_button_down("x")\n'
+         '}\n')
+notify("textDocument/didOpen", {"textDocument": {"uri": uri("enum.ymm"), "languageId": "ymm", "version": 1, "text": src10}})
+diags = wait_diag(uri("enum.ymm"), lambda ds: any(x.get("source") == "ymm-lsp" for x in ds)) or []
+got = sorted((x["range"]["start"]["line"], x["message"]) for x in diags if x.get("source") == "ymm-lsp")
+check(got == [(5, "argument 1 (button) of Raylib.Mouse.is_button_down must be MouseButton, not str")], "enum parameters: ints and members pass, a str does not (%s)" % got)
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("enum.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 7, "character": 0}}})["result"]
+check((2, ": Key") in {(h["position"]["line"], h["label"]) for h in hints}, "key_pressed() gives a Key")
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)
