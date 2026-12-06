@@ -9,6 +9,7 @@ namespace ymm {
 
 struct Param {
 	std::string name, type;
+	std::string mods; // "@", "@const ", "$", "const " written before the name
 	bool optional = false, variadic = false;
 };
 
@@ -53,6 +54,7 @@ struct Module {
 
 struct BuiltinFn {
 	std::string name, sig, doc;
+	std::vector<std::string> sigs; // overloads (range(end), range(start, end), ...); at least sig
 };
 
 class Library {

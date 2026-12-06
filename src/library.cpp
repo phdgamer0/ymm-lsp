@@ -30,7 +30,7 @@ std::string Callable::label(const std::string &qualifier) const {
 	s += "(";
 	for (size_t i = 0; i < params.size(); i++) {
 		if (i) s += ", ";
-		s += (params[i].variadic ? "*" : "") + params[i].name + (params[i].optional && !params[i].variadic ? "?" : "");
+		s += params[i].mods + (params[i].variadic ? "*" : "") + params[i].name + (params[i].optional && !params[i].variadic ? "?" : "");
 		if (!params[i].type.empty()) s += ": " + params[i].type;
 	}
 	s += ")";
@@ -150,7 +150,13 @@ Library::Library() {
 	json j = json::parse(kBuiltinsJson, nullptr, false);
 	if (!j.is_object()) return;
 	for (auto &k : j["keywords"]) keywords_.push_back(k.get<std::string>());
-	for (auto &f : j["functions"]) fns_.push_back({str(f, "name"), str(f, "sig"), str(f, "doc")});
+	for (auto &f : j["functions"]) {
+		BuiltinFn b{str(f, "name"), str(f, "sig"), str(f, "doc"), {}};
+		if (f.contains("sigs") && f["sigs"].is_array())
+			for (auto &x : f["sigs"]) b.sigs.push_back(x.get<std::string>());
+		if (b.sigs.empty()) b.sigs.push_back(b.sig);
+		fns_.push_back(b);
+	}
 	for (auto &m : j["modules"]) {
 		auto mod = parseModule(m.dump(), "builtin");
 		if (mod) builtinMods_[lower(mod->name)] = std::move(mod);

@@ -336,7 +336,11 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 		if (k == KFunction) add(callItem(s.name, k, s.detail, "", symCallable(s)));
 		else add(item(s.name, k, s.detail));
 	}
-	if (fn >= 0 && d.syms[fn].kind == SymKind::Method) add(item("self", KVariable, "the object"));
+	if (fn >= 0 && d.syms[fn].kind == SymKind::Method) {
+		add(item("self", KVariable, "the object"));
+		add(item("obj", KVariable, "the class: its class fields"));
+		if (!d.syms[d.syms[fn].owner].parent.empty()) add(item("super", KVariable, "the parent class"));
+	}
 	for (auto *m : r.importedModules(off)) add(item(m->name, KModule, "module", m->doc));
 	for (auto &im : d.imports) { // names brought in by "import a, b from X" / "import * from X"
 		const Module *m = im.isFile ? nullptr : lib_.find(im.module);
@@ -359,7 +363,11 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 	add(snippet("try", "try: {\n\t$1\n} catch ${2:Error} as ${3:e} do: {\n\t$0\n}", "try / catch"));
 	add(snippet("main", "define function main(): {\n\t$0\n}", "program entry point"));
 	for (auto &k : lib_.keywords()) add(item(k, KKeyword));
-	for (auto &b : lib_.builtinFns()) add(callItem(b.name, KFunction, b.sig, b.doc, builtinCallable(b)));
+	for (auto &b : lib_.builtinFns()) {
+		std::string all;
+		for (auto &sg : b.sigs) all += (all.empty() ? "" : "\n") + sg;
+		add(callItem(b.name, KFunction, all, b.doc, builtinCallable(b)));
+	}
 	return out;
 }
 
@@ -496,6 +504,25 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 	std::string label, docText;
 	std::vector<std::pair<int, int>> offs;
 	Callable storage;
+	if (t.kind == Target::BuiltinFnT && t.builtin->sigs.size() > 1) { // overloads: range(end), range(start, end), ...
+		json sigs = json::array();
+		int activeSig = 0;
+		for (size_t k = 0; k < t.builtin->sigs.size(); k++) {
+			auto &sg = t.builtin->sigs[k];
+			auto po = paramOffsets(sg);
+			json ps = json::array();
+			for (auto &o : po) ps.push_back({{"label", json::array({o.first, o.second})}});
+			json one = {{"label", sg}, {"parameters", ps}};
+			if (!t.builtin->doc.empty()) one["documentation"] = {{"kind", "markdown"}, {"value", t.builtin->doc}};
+			sigs.push_back(one);
+		}
+		// the first overload with room for the arguments typed so far
+		for (size_t k = 0; k < t.builtin->sigs.size(); k++) {
+			auto po = paramOffsets(t.builtin->sigs[k]);
+			if ((int)po.size() > commas || t.builtin->sigs[k].find('*') != std::string::npos) { activeSig = (int)k; break; }
+		}
+		return {{"signatures", sigs}, {"activeSignature", activeSig}, {"activeParameter", commas}};
+	}
 	if (t.kind == Target::BuiltinFnT) {
 		label = t.builtin->sig;
 		docText = t.builtin->doc;
@@ -531,12 +558,31 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 			while (v < n && (c[v].is("const") || c[v].is("private") || c[v].is("public") || c[v].is("protected") || c[v].is("cached"))) v++;
 			bool field = v + 2 < n && c[i].is("let") && c[v].is("self") && c[v + 1].is(".");
 			if (field) v += 2; // let self.x = ...
-			bool walrus = v + 2 < n && c[v + 1].is(":") && c[v + 2].is("=") && c[v + 1].end == c[v + 2].offset; // let x := ...
-			if (v + 1 < n && c[v].kind == Tok::Ident && (c[i].is("let") ? (c[v + 1].is("=") || walrus) : c[v + 1].is("in"))) {
-				Target ty = field ? r.exprType(walrus ? v + 3 : v + 2) : r.typeOfVariable(c[v].text, v, 0);
-				std::string tn = r.typeName(ty);
-				if (!tn.empty())
-					out.push_back({{"position", pos(c[v].endLine, c[v].endCol)}, {"label", ": " + tn}, {"kind", 1}, {"paddingLeft", false}});
+			bool walrus = v + 1 < n && c[v + 1].is(":="); // let x := ...
+			bool bare = c[i].is("let") && !field && v < n && c[v].kind == Tok::Ident && (v + 1 >= n || c[v + 1].line != c[v].line || c[v + 1].is(";"));
+			// members of an Enum class are values of the enum, not variables
+			bool enumMember = false;
+			for (auto &sy : d.syms)
+				if (sy.kind == SymKind::EnumMember && sy.line == c[v].line && sy.col == c[v].col) enumMember = true;
+			if (!enumMember && v < n && c[v].kind == Tok::Ident && (bare || (v + 1 < n && (c[i].is("let") ? (c[v + 1].is("=") || walrus) : c[v + 1].is("in"))))) {
+				std::string tn;
+				if (field) tn = r.typeName(r.exprType(v + 2));
+				else if (c[i].is("let")) tn = r.typeUnion(v); // every type the variable holds
+				else tn = r.typeName(r.typeOfVariable(c[v].text, v, 0));
+				if (tn.empty()) tn = "NoType";
+				out.push_back({{"position", pos(c[v].endLine, c[v].endCol)}, {"label", ": " + tn}, {"kind", 1}, {"paddingLeft", false}});
+			}
+		}
+		// define function f(...) without "-> Type": what it returns
+		if (c[i].is("function") && i + 2 < n && c[i + 1].kind == Tok::Ident && c[i + 2].is("(")) {
+			int m = r.matching(i + 2);
+			if (m > 0 && m + 1 < n && !c[m + 1].is("->")) {
+				int sym = -1;
+				for (size_t k = 0; k < d.syms.size(); k++)
+					if ((d.syms[k].kind == SymKind::Function || d.syms[k].kind == SymKind::Method) && d.syms[k].line == c[i + 1].line && d.syms[k].col == c[i + 1].col) sym = (int)k;
+				std::string rt = r.returnType(sym);
+				if (!rt.empty())
+					out.push_back({{"position", pos(c[m].endLine, c[m].endCol)}, {"label", "-> " + rt}, {"kind", 1}, {"paddingLeft", true}});
 			}
 		}
 		// f(a, b): parameter names
@@ -545,10 +591,17 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 			if (m < 0 || m == i + 1) continue;
 			Target t = r.calleeAt(i - 1);
 			if (t.kind == Target::None || t.kind == Target::KeywordT) continue;
+			int argc = 1;
+			for (int k = i + 1, dd = 0; k < m; k++) {
+				if (c[k].is("(") || c[k].is("[") || c[k].is("{")) dd++;
+				else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) dd--;
+				else if (c[k].is(",") && dd == 0 && k + 1 < m) argc++;
+			}
 			Callable storage;
-			const Callable *cc = r.callable(t, storage);
+			const Callable *cc = r.callable(t, storage, argc);
 			if (!cc || cc->params.empty()) continue;
-			if (t.kind == Target::BuiltinFnT && cc->params.size() == 1) continue; // print(x), length(x): the name says it
+			// print(x), length(x): the name says it; an overloaded one (range(end)) shows which argument it is
+			if (t.kind == Target::BuiltinFnT && cc->params.size() == 1 && t.builtin->sigs.size() < 2) continue;
 			std::vector<int> starts{i + 1};
 			for (int k = i + 1, depth = 0; k < m; k++) {
 				if (c[k].kind != Tok::Punct) continue;
@@ -569,7 +622,7 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 				if (s0 == e0 && c[s0].text == pn) continue;                                     // f(width) for width:
 				if (c[s0].kind == Tok::Ident && s0 + 1 <= e0 && c[s0 + 1].is("=")) continue; // name = value
 				if (c[s0].is("@") && s0 + 1 == e0 && c[e0].text == pn) continue;
-				out.push_back({{"position", pos(c[s0].line, c[s0].col)}, {"label", pn + ":"}, {"kind", 2}, {"paddingRight", true}});
+				out.push_back({{"position", pos(c[s0].line, c[s0].col)}, {"label", p.mods + pn + ":"}, {"kind", 2}, {"paddingRight", true}});
 			}
 		}
 	}
@@ -639,6 +692,44 @@ json Server::semanticTokens(const Doc &d) {
 		pc = col;
 	}
 	return {{"data", data}};
+}
+
+// ---- folding: blocks and brackets over several lines, block comments, comment runs, imports ----------
+
+json Server::foldingRanges(const Doc &d) {
+	json out = json::array();
+	auto range = [&](int a, int b, const char *kind) {
+		if (b <= a) return;
+		json j = {{"startLine", a}, {"endLine", b}};
+		if (kind) j["kind"] = kind;
+		out.push_back(j);
+	};
+	std::vector<int> open;
+	for (auto &t : d.code) {
+		if (t.kind != Tok::Punct) continue;
+		if (t.is("{") || t.is("(") || t.is("[")) open.push_back(t.line);
+		else if ((t.is("}") || t.is(")") || t.is("]")) && !open.empty()) {
+			int a = open.back();
+			open.pop_back();
+			// the closing line stays visible when the bracket starts it: "}" or "} else: {"
+			range(a, t.line - 1, nullptr);
+		}
+	}
+	int runA = -1, runB = -1, impA = -1, impB = -1;
+	for (auto &t : d.all) {
+		if (t.kind != Tok::Comment) continue;
+		if (t.endLine > t.line) { range(t.line, t.endLine, "comment"); continue; }
+		if (t.line == runB + 1) runB = t.line;
+		else { range(runA, runB, "comment"); runA = runB = t.line; }
+	}
+	range(runA, runB, "comment");
+	for (auto &im : d.imports) {
+		if (im.owner >= 0) continue;
+		if (impB >= 0 && im.line <= impB + 1) impB = im.line;
+		else { range(impA, impB, "imports"); impA = impB = im.line; }
+	}
+	range(impA, impB, "imports");
+	return out;
 }
 
 // ---- formatting: the "format" object of the nearest ymm.json, else the editor's tab settings ---------
@@ -845,7 +936,7 @@ void Server::handle(const json &msg) {
 				{"semanticTokensProvider", {{"legend", {{"tokenTypes", json::array({"namespace", "class", "enum", "enumMember", "function", "method", "property", "parameter", "variable"})},
 				                                         {"tokenModifiers", json::array({"declaration", "readonly", "defaultLibrary"})}}},
 				                            {"full", true}}},
-				{"documentFormattingProvider", true}, {"documentRangeFormattingProvider", true},
+				{"documentFormattingProvider", true}, {"foldingRangeProvider", true}, {"documentRangeFormattingProvider", true},
 				{"definitionProvider", true}, {"referencesProvider", true}, {"documentHighlightProvider", true},
 				{"documentSymbolProvider", true}, {"workspaceSymbolProvider", true}};
 			reply(id, {{"capabilities", caps}, {"serverInfo", {{"name", "ymm-lsp"}, {"version", "0.1.0"}}}});
@@ -901,6 +992,9 @@ void Server::handle(const json &msg) {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return completion(d, l, c); }));
 		} else if (method == "textDocument/hover") {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return hover(d, l, c); }));
+		} else if (method == "textDocument/foldingRange") {
+			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+			reply(id, d ? foldingRanges(*d) : json::array());
 		} else if (method == "textDocument/semanticTokens/full") {
 			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
 			reply(id, d ? semanticTokens(*d) : json(nullptr));

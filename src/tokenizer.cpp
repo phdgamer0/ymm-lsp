@@ -86,7 +86,16 @@ std::vector<Token> tokenize(const std::string &s) {
 			while (i < n && identPart(s[i])) i++;
 			push(Tok::Ident, from, i, l0, c0);
 		} else {
-			i++;
+			// operators of several characters are one token (longest first)
+			static const char *ops[] = {"===", "!==", "<<=", ">>=", "**=", "//=", "&&=", "||=", "^^=", "!!=", "...", "->", "==", "!=",
+			                            "<=", ">=", "&&", "||", "^^", "!!", "<<", ">>", "**", "//", "+=", "-=", "*=", "/=", "%=", "++",
+			                            "--", "..", ":="};
+			size_t len = 1;
+			for (const char *op : ops) {
+				size_t l = std::char_traits<char>::length(op);
+				if (s.compare(i, l, op) == 0) { len = l; break; }
+			}
+			i += len;
 			push(Tok::Punct, from, i, l0, c0);
 		}
 	}

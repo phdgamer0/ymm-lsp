@@ -25,7 +25,7 @@ struct Sym {
 
 // Parameters of a function defined in the file, or of a builtin from its signature text
 Callable symCallable(const Sym &s);
-Callable builtinCallable(const BuiltinFn &b);
+Callable builtinCallable(const BuiltinFn &b, int argc = -1);
 
 struct Import {
 	std::string module;            // module name, or file path when isFile
@@ -86,7 +86,7 @@ public:
 	// The chain of identifiers ending at code token idx, e.g. [Raylib, Vector2, add]; stops at anything else.
 	std::vector<std::string> chainEndingAt(int idx) const;
 	// Callable view of a target (nullptr if it is not callable); fills storage for local functions.
-	const Callable *callable(const Target &t, Callable &storage) const;
+	const Callable *callable(const Target &t, Callable &storage, int argc = -1) const;
 	// Library modules visible at the offset (by import statements).
 	std::vector<const Module *> importedModules(int offset) const;
 	// Type of the expression in code tokens [start, end] (end < 0: up to the end of the expression).
@@ -106,6 +106,12 @@ public:
 	Target elemType(const Target &container) const;
 	// Type of field `name` of a class defined in the file: `let self.name: T` or `let self.name = expr` in its methods
 	Target fieldType(int cls, const std::string &name, int depth) const;
+	// Every type a variable holds in its scope: the declaration and each later `name = expr`, as "int | bool";
+	// "NoType" when none is known
+	std::string typeUnion(int nameIdx) const;
+	// What a function defined in the file returns: its returned types joined with " | ", "None" without a
+	// `return value`, "self" for a constructor
+	std::string returnType(int sym) const;
 	// The type a call of `callee` produces
 	Target callOf(const Target &callee, int depth) const;
 

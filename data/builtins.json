@@ -100,8 +100,13 @@
   },
   {
    "name": "range",
-   "sig": "range(start, stop?, step?)",
-   "doc": "Sequence of integers, as in for i in range(0, 10)."
+   "sig": "range(end)",
+   "doc": "Lazy sequence of integers: range(end) is 0 up to end, range(start, end) start up to end, range(start, end, step) with a step (negative counts down); the end is not included.",
+   "sigs": [
+    "range(end)",
+    "range(start, end)",
+    "range(start, end, step)"
+   ]
   },
   {
    "name": "list",
@@ -135,13 +140,21 @@
   },
   {
    "name": "max",
-   "sig": "max(a, b, ...)",
-   "doc": "Largest of the arguments, or of one collection."
+   "sig": "max(*values)",
+   "doc": "Largest of the arguments, or of one collection.",
+   "sigs": [
+    "max(collection)",
+    "max(*values)"
+   ]
   },
   {
    "name": "min",
-   "sig": "min(a, b, ...)",
-   "doc": "Smallest of the arguments, or of one collection."
+   "sig": "min(*values)",
+   "doc": "Smallest of the arguments, or of one collection.",
+   "sigs": [
+    "min(collection)",
+    "min(*values)"
+   ]
   },
   {
    "name": "swap",

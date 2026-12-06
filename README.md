@@ -23,10 +23,25 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
 
   ```json
   "format": { "indent_size": 4, "use_tabs": false, "max_blank_lines": 2, "trim_trailing_whitespace": true,
-              "insert_final_newline": true, "space_after_comma": true, "indent_sections": true }
+              "insert_final_newline": true, "space_after_comma": true, "indent_sections": true,
+              "type_parens": "add", "space_before_colon": false, "space_before_brace": true,
+              "break_one_line_blocks": true, "max_line_length": 100 }
   ```
-- Inlay hints: the inferred type after `let name` and `for name` (`: Window`, `: list[list[int]]`, `: set[int]`, `: dict[str, float]`, `: tuple[int, str]`, `: vector`, also `let self.x`) and parameter names
-  before call arguments (`radius:`), left out where the argument is the parameter's name or a one-parameter built-in.
+
+  The last five are off unless set (code stays as written):
+  - `type_parens`: `"add"` writes `x: int()` / `-> None()` / `list()[int]`, `"remove"` drops empty parentheses
+    (`x: int() ` -> `x: int`); a default such as `int(3)` stays.
+  - `space_before_colon`: the colon of a block (`if a: {`, `define function f(): {`) and of a type (`x: int`); dict
+    entries, slices and `#public:` are left alone.
+  - `space_before_brace`: between a block's colon and its `{`.
+  - `break_one_line_blocks`: `if a: { b }` becomes three lines.
+  - `max_line_length` (0 = none): a longer line is wrapped at the commas of its outermost bracket (one element per
+    line, the bracket's closer on its own line), else its one-line block is opened.
+- Folding ranges: blocks and brackets over several lines, block comments, runs of `~` comments, imports.
+- Inlay hints: every type a variable holds in its scope after `let name` (`: int | bool` when it is assigned
+  something else later, `: NoType` when nothing is known), `-> T` after a function without a declared return type
+  (`-> None` without `return value`, `-> self` for `__construct__`), and the inferred type after `for name` (`: Window`, `: list[list[int]]`, `: set[int]`, `: dict[str, float]`, `: tuple[int, str]`, `: vector`, also `let self.x`) and parameter names
+  before call arguments (`radius:`, `@win:`, `@const color:` with the parameter's `@`/`$`/`const`; for `range` the overload by argument count: `range(end)`, `range(start, end)`, `range(start, end, step)`), left out where the argument is the parameter's name or a one-parameter built-in.
 - Hover (library items, built-ins, local definitions, diagnostic codes via `ymm explain`), signature help,
   go to definition (also `import "file.ymm"` and top-level names in other workspace files), find references /
   document highlight (by name, within the file), document symbols, workspace symbols (open + workspace `.ymm` files).

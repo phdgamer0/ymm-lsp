@@ -237,7 +237,7 @@ dr = [i for i in items if i["label"] == "draw"]
 check(dr and dr[0].get("insertText") == "draw(${1:win})$0", "a parameter with a default is optional in the snippet (%s)" % (dr and dr[0].get("insertText")))
 hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("params.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 9, "character": 0}}})["result"]
 hl = {(h["position"]["line"], h["label"]) for h in hints}
-check((4, ": str") in hl and (7, "win:") in hl, "inlay hints after `:=` and with @ parameter names (%s)" % sorted(hl))
+check((4, ": str") in hl and (7, "@win:") in hl, "inlay hints after `:=` and with @ parameter names (%s)" % sorted(hl))
 
 # sets, dicts, vectors, tuples, nested containers and fields
 src5 = ('define class G: {\n'
@@ -259,6 +259,45 @@ hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("types5.y
 hl = {(h["position"]["line"], h["label"]) for h in hints}
 want = {(2, ": list[list[int]]"), (5, ": int"), (9, ": set[int]"), (10, ": dict[str, list[vector]]"), (11, ": tuple[int, str]"), (12, ": vector")}
 check(want <= hl, "types of sets, dicts, vectors, tuples, nested containers and fields (%s)" % sorted(hl))
+
+# unions, NoType, None, return hints, range overloads, obj/self, folds
+src6 = ('define class C: {\n'                                   # 0
+        '   let total = 0\n'                                    # 1
+        '   define function __construct__(): {\n'               # 2
+        '      let self.n = 1\n'                                # 3
+        '   }\n'                                                # 4
+        '   define function f(): {\n'                           # 5
+        '      obj.\n'                                          # 6
+        '      self.\n'                                         # 7
+        '   }\n'                                                # 8
+        '}\n'                                                   # 9
+        'define function g(x) -> int: {\n'                      # 10
+        '   return 1\n'                                         # 11
+        '}\n'                                                   # 12
+        'define function h(): {\n'                              # 13
+        '   let a = 10\n'                                       # 14
+        '   a = true\n'                                         # 15
+        '   let b = None\n'                                     # 16
+        '   let u\n'                                            # 17
+        '   let q = g(1)\n'                                     # 18
+        '   for i in range(5) do: { println(i) }\n'             # 19
+        '   for j in range(1, 5) do: { println(j) }\n'          # 20
+        '   let ok = a == 1\n'                                  # 21
+        '   return "s"\n'                                       # 22
+        '}\n')
+open_doc("misc.ymm", src6)
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("misc.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 24, "character": 0}}})["result"]
+hl = {(h["position"]["line"], h["label"]) for h in hints}
+want = {(2, "-> self"), (5, "-> None"), (13, "-> str"), (14, ": int | bool"), (16, ": None"), (17, ": NoType"), (19, "end:"), (20, "start:"), (20, "end:"), (21, ": bool")}
+check(want <= hl and not any(l == 10 for l, _ in hl if _.startswith("->")), "hints: unions, None, NoType, -> None/self/inferred, range overloads (%s)" % sorted(hl))
+q = [lab for l, lab in hl if l == 18]
+check(q == [": int"] or ": int" in q, "a declared return type gives the call's type (%s)" % q)
+check("total" in labels(request("textDocument/completion", td("misc.ymm", 6, 10))), "completion after obj. lists class fields")
+check("n" in labels(request("textDocument/completion", td("misc.ymm", 7, 11))), "completion after self. lists instance fields")
+s = request("textDocument/signatureHelp", td("misc.ymm", 19, 18))["result"]
+check(s and len(s["signatures"]) == 3 and s["activeSignature"] == 0, "range has three overloads in signature help")
+folds = request("textDocument/foldingRange", {"textDocument": {"uri": uri("misc.ymm")}})["result"]
+check({(0, 8), (13, 22)} <= {(f["startLine"], f["endLine"]) for f in folds}, "folding ranges for classes and functions")
 
 request("shutdown", None)
 notify("exit", None)
