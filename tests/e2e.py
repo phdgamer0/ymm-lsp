@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""End-to-end test: drives build/ymm-lsp over stdio. usage: e2e.py [path-to-ymm-lsp]
+Env: YMM (compiler; default: the repo's build), RAYLIB_DOCS (dir with raylib.json)."""
+import json, os, subprocess, sys, tempfile, threading, queue, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BIN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "build", "ymm-lsp")
+DEFAULT_YMM = "/home/phd/Desktop/CppStuff/Projects/y--lang/y---lang/build/release/ymm"
+RAYLIB = os.environ.get("RAYLIB_DOCS", "/home/phd/Desktop/CppStuff/Projects/y--lang/y-lib-raylib/docs")
+
+env = dict(os.environ, YMM_LIB_PATH=RAYLIB)
+if "YMM" not in env and os.path.exists(DEFAULT_YMM):
+    env["YMM"] = DEFAULT_YMM
+HAVE_COMPILER = "YMM" in env and os.access(env["YMM"], os.X_OK)
+
+failed = 0
+def check(cond, what):
+    global failed
+    print(("ok   " if cond else "FAIL ") + what)
+    if not cond:
+        failed += 1
+
+proc = subprocess.Popen([BIN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+inbox = queue.Queue()
+def reader():
+    out = proc.stdout
+    while True:
+        length = None
+        while True:
+            line = out.readline()
+            if not line:
+                inbox.put(None); return
+            line = line.strip()
+            if not line: break
+            if line.lower().startswith(b"content-length:"): length = int(line.split(b":")[1])
+        inbox.put(json.loads(out.read(length)))
+threading.Thread(target=reader, daemon=True).start()
+
+pending = []  # notifications seen while waiting for a response
+def send(msg):
+    body = json.dumps(msg).encode()
+    proc.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body); proc.stdin.flush()
+nid = [0]
+def request(method, params, timeout=20):
+    nid[0] += 1; i = nid[0]
+    send({"jsonrpc": "2.0", "id": i, "method": method, "params": params})
+    end = time.time() + timeout
+    while time.time() < end:
+        try: m = inbox.get(timeout=0.2)
+        except queue.Empty: continue
+        if m is None: raise RuntimeError("server died")
+        if m.get("id") == i and "method" not in m: return m
+        pending.append(m)
+    raise RuntimeError("timeout waiting for " + method)
+def notify(method, params): send({"jsonrpc": "2.0", "method": method, "params": params})
+def wait_diag(uri, pred=lambda d: True, timeout=15):
+    end = time.time() + timeout
+    while time.time() < end:
+        for m in list(pending):
+            if m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == uri and pred(m["params"]["diagnostics"]):
+                pending.remove(m); return m["params"]["diagnostics"]
+        try: m = inbox.get(timeout=0.2)
+        except queue.Empty: continue
+        if m is None: raise RuntimeError("server died")
+        pending.append(m)
+    return None
+
+tmp = tempfile.mkdtemp()
+def uri(name): return "file://" + os.path.join(tmp, name)
+def open_doc(name, text):
+    notify("textDocument/didOpen", {"textDocument": {"uri": uri(name), "languageId": "ymm", "version": 1, "text": text}})
+def td(name, line, ch): return {"textDocument": {"uri": uri(name)}, "position": {"line": line, "character": ch}}
+def labels(res):
+    items = res["result"]
+    if isinstance(items, dict): items = items.get("items", [])
+    return [i["label"] for i in items or []]
+
+r = request("initialize", {"processId": os.getpid(), "rootUri": "file://" + tmp, "capabilities": {}, "initializationOptions": {"ymm": {"diagnostics": {"onType": True}}}})
+caps = r["result"]["capabilities"]
+check(all(k in caps for k in ("completionProvider", "hoverProvider", "signatureHelpProvider", "definitionProvider", "documentSymbolProvider", "workspaceSymbolProvider")), "initialize advertises the features")
+notify("initialized", {})
+
+# --- diagnostics -------------------------------------------------------------------------------------
+if HAVE_COMPILER:
+    open_doc("bad.ymm", 'define function main(): {\n   println(nope)\n}\n')
+    d = wait_diag(uri("bad.ymm"), lambda d: len(d) > 0)
+    check(d is not None and any(x.get("code") == "E0013" and x["severity"] == 1 for x in d), "error diagnostic E0013 for an undefined name")
+    if d:
+        x = [x for x in d if x.get("code") == "E0013"][0]
+        check(x["range"]["start"] == {"line": 1, "character": 11} and x["range"]["end"]["character"] == 15, "diagnostic range covers `nope`")
+        check("help:" in x["message"], "help text is appended to the message")
+    # hover on the diagnostic shows ymm explain
+    h = request("textDocument/hover", td("bad.ymm", 1, 12))["result"]
+    check(h and "E0013" in h["contents"]["value"], "hover on a diagnostic shows its code explanation")
+    # fix it: diagnostics clear
+    notify("textDocument/didChange", {"textDocument": {"uri": uri("bad.ymm"), "version": 2}, "contentChanges": [{"text": 'define function main(): {\n   println(1)\n}\n'}]})
+    d = wait_diag(uri("bad.ymm"), lambda d: len(d) == 0)
+    check(d == [], "diagnostics are cleared once fixed")
+    check(not any(f.endswith(".ymc") for f in os.listdir(tmp)), "no .ymc left in the document's folder")
+else:
+    print("skip diagnostics: no compiler")
+
+# --- library features --------------------------------------------------------------------------------
+src = ('import Raylib\n'                                   # 0
+       'define function helper(a, b): {\n'                # 1
+       '   return a\n'                                    # 2
+       '}\n'                                              # 3
+       'define class Thing: {\n'                          # 4
+       '   #public:\n'                                    # 5
+       '      define function go(): { }\n'                # 6
+       '   #private:\n'                                   # 7
+       '   #protected:\n'                                 # 8
+       '}\n'                                              # 9
+       'define function main(): {\n'                      # 10
+       '   let v = Raylib.Vector2(1, 2)\n'                # 11
+       '   v.\n'                                          # 12
+       '   Raylib.\n'                                     # 13
+       '   Raylib.Vector2.\n'                             # 14
+       '   Raylib.wait_time(1.0)\n'                       # 15
+       '   helper(1, 2)\n'                                # 16
+       '   Raylib.Flag.\n'                                # 17
+       '   pri\n'                                         # 18
+       '}\n')
+open_doc("ray.ymm", src)
+c = labels(request("textDocument/completion", td("ray.ymm", 13, 10)))
+check({"wait_time", "get_time", "Vector2", "Flag"} <= set(c), "completion after `Raylib.` lists functions, classes, enums")
+c = labels(request("textDocument/completion", td("ray.ymm", 14, 18)))
+check(len(c) > 0 and "add" not in c, "completion after `Raylib.Vector2.` lists statics/constants only (%s)" % c[:6])
+c = labels(request("textDocument/completion", td("ray.ymm", 12, 5)))
+check({"add", "length", "x", "y"} <= set(c), "completion after `v.` (v = Raylib.Vector2(...)) lists methods and fields")
+c = labels(request("textDocument/completion", td("ray.ymm", 17, 15)))
+check("VSYNC_HINT" in c, "completion after `Raylib.Flag.` lists enum members")
+r = request("textDocument/completion", td("ray.ymm", 18, 6))
+c = labels(r)
+check({"println", "print", "helper", "Raylib", "define function"} <= set(c), "plain completion: built-ins, locals, imports, snippets")
+snip = [i for i in r["result"] if i["label"] == "for"]
+check(snip and snip[0].get("insertTextFormat") == 2, "snippets use insertTextFormat 2")
+
+h = request("textDocument/hover", td("ray.ymm", 15, 12))["result"]
+check(h and "wait_time" in h["contents"]["value"] and "Wait for some time" in h["contents"]["value"], "hover on a library function shows signature and doc")
+h = request("textDocument/hover", td("ray.ymm", 16, 5))["result"]
+check(h and "define function helper" in h["contents"]["value"], "hover on a local function shows its definition")
+h = request("textDocument/hover", td("ray.ymm", 18, 5))
+check(True, "hover on a plain word does not fail")
+
+s = request("textDocument/signatureHelp", td("ray.ymm", 15, 20))["result"]
+check(s and "wait_time(seconds: float)" in s["signatures"][0]["label"] and s["activeParameter"] == 0, "signature help for a library function")
+s = request("textDocument/signatureHelp", td("ray.ymm", 16, 14))["result"]
+check(s and s["signatures"][0]["label"] == "helper(a, b)" and s["activeParameter"] == 1, "signature help for a local function, second parameter")
+
+d = request("textDocument/definition", td("ray.ymm", 16, 5))["result"]
+check(d and d["range"]["start"]["line"] == 1, "go to definition of a local function")
+syms = request("textDocument/documentSymbol", {"textDocument": {"uri": uri("ray.ymm")}})["result"]
+names = {s["name"]: s for s in syms}
+check({"helper", "Thing", "main"} <= set(names) and [c["name"] for c in names["Thing"]["children"]] == ["go"], "document symbols with class children")
+ws = request("workspace/symbol", {"query": "hel"})["result"]
+check(any(s["name"] == "helper" for s in ws), "workspace symbols")
+refs = request("textDocument/references", dict(td("ray.ymm", 16, 5), context={"includeDeclaration": True}))["result"]
+check(len(refs) == 2, "find references in the file")
+
+request("shutdown", None)
+notify("exit", None)
+try: code = proc.wait(timeout=5)
+except subprocess.TimeoutExpired: proc.kill(); code = -1
+check(code == 0, "exit code 0 after shutdown/exit")
+print("%d failure(s)" % failed if failed else "all e2e checks passed")
+sys.exit(1 if failed else 0)

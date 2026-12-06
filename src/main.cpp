@@ -7,6 +7,7 @@
 #include <iostream>
 #include <mutex>
 #include <thread>
+#include <unistd.h>
 
 #ifndef YMM_LSP_VERSION
 #define YMM_LSP_VERSION "0.1.0"
@@ -47,6 +48,12 @@ static bool readMessage(json &out) {
 		if (out.is_discarded()) continue; // ignore garbage
 		return true;
 	}
+}
+
+// _exit: the reader thread may sit in a blocking read of stdin, and a normal exit would wait on its lock
+[[noreturn]] static void quit(int code) {
+	std::fflush(stdout);
+	_exit(code);
 }
 
 int main(int argc, char **argv) {
@@ -93,9 +100,9 @@ int main(int argc, char **argv) {
 		}
 		for (auto &msg : batch) {
 			server.handle(msg);
-			if (server.shouldExit()) return server.exitCode();
+			if (server.shouldExit()) quit(server.exitCode());
 		}
 		next = server.runDue();
-		if (done) return server.exitCode();
+		if (done) quit(server.exitCode());
 	}
 }

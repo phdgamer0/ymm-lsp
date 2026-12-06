@@ -277,7 +277,7 @@ json Server::completion(const Doc &d, int line, int col16) {
 		addMembers(out, t, d);
 		return out;
 	}
-	if (prev >= 0 && d.code[prev].is(".")) return out; // member of something unknown
+	if (prev >= 0 && d.code[prev].is(".") && d.code[prev].end == ws) return out; // member of something unknown
 
 	// "import <Module>" lines: offer every known module
 	std::string lt = d.lineText(line);
@@ -333,8 +333,9 @@ std::string Server::explainFor(const Doc &d, int line, int col) const {
 	std::string code;
 	auto it = diags_.find(d.uri);
 	if (it != diags_.end())
-		for (auto &g : it->second)
-			if (g.line == line && col >= g.col && col <= g.col + std::max(g.length, 1)) { code = g.code; break; }
+		for (auto &g : it->second) // every diagnostic under the cursor (a lint and an error may share a spot)
+			if (g.line == line && col >= g.col && col <= g.col + std::max(g.length, 1) && code.find(g.code) == std::string::npos)
+				code += (code.empty() ? "" : " ") + g.code;
 	if (code.empty()) { // a code written in text, e.g. in a comment
 		std::string lt = d.lineText(line);
 		static const std::regex re(R"([EW]\d{4})");
@@ -342,12 +343,18 @@ std::string Server::explainFor(const Doc &d, int line, int col) const {
 			if ((int)m->position() <= col && col <= (int)(m->position() + m->length())) code = m->str();
 	}
 	if (code.empty() || compiler_.empty()) return "";
-	std::string text = explainCode(compiler_, code);
-	if (text.empty()) return "";
-	std::stringstream ss(text), cut;
-	std::string l;
-	for (int n = 0; n < 40 && std::getline(ss, l); n++) cut << l << "\n";
-	return "**" + code + "**\n\n" + fenced(cut.str(), "text");
+	std::string result;
+	std::stringstream codes(code);
+	std::string one;
+	while (codes >> one) {
+		std::string text = explainCode(compiler_, one);
+		if (text.empty()) continue;
+		std::stringstream ss(text), cut;
+		std::string l;
+		for (int n = 0; n < 40 && std::getline(ss, l); n++) cut << l << "\n";
+		result += (result.empty() ? "" : "\n\n") + std::string("**") + one + "**\n\n" + fenced(cut.str(), "text");
+	}
+	return result;
 }
 
 json Server::hover(const Doc &d, int line, int col16) {
