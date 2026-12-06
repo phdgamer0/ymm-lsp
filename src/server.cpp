@@ -528,10 +528,13 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 		// let name = ...   for name in ...
 		if ((c[i].is("let") || c[i].is("for")) && i + 2 < n) {
 			int v = i + 1;
-			if (c[v].is("const")) v++;
+			while (v < n && (c[v].is("const") || c[v].is("private") || c[v].is("public") || c[v].is("protected") || c[v].is("cached"))) v++;
+			bool field = v + 2 < n && c[i].is("let") && c[v].is("self") && c[v + 1].is(".");
+			if (field) v += 2; // let self.x = ...
 			bool walrus = v + 2 < n && c[v + 1].is(":") && c[v + 2].is("=") && c[v + 1].end == c[v + 2].offset; // let x := ...
 			if (v + 1 < n && c[v].kind == Tok::Ident && (c[i].is("let") ? (c[v + 1].is("=") || walrus) : c[v + 1].is("in"))) {
-				std::string tn = r.typeName(r.typeOfVariable(c[v].text, v, 0));
+				Target ty = field ? r.exprType(walrus ? v + 3 : v + 2) : r.typeOfVariable(c[v].text, v, 0);
+				std::string tn = r.typeName(ty);
 				if (!tn.empty())
 					out.push_back({{"position", pos(c[v].endLine, c[v].endCol)}, {"label", ": " + tn}, {"kind", 1}, {"paddingLeft", false}});
 			}

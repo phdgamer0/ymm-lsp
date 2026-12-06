@@ -460,9 +460,45 @@ int Resolver::matching(int idx) const {
 	return -1;
 }
 
+// index of the ">" closing a vector literal opened at idx, or -1
+static int vectorClose(const std::vector<Token> &c, int idx) {
+	int depth = 0;
+	for (int k = idx + 1; k < (int)c.size() && c[k].line == c[idx].line; k++) {
+		if (c[k].kind != Tok::Punct) continue;
+		if (c[k].is("(") || c[k].is("[") || c[k].is("{")) depth++;
+		else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) { if (--depth < 0) return -1; }
+		else if (depth == 0 && c[k].is(">")) return k;
+		else if (depth == 0 && c[k].is("<")) { int m = vectorClose(c, k); if (m < 0) return -1; k = m; }
+	}
+	return -1;
+}
+
+// the parts of a type text between top-level commas: "str, list[int]" -> {"str", "list[int]"}
+static std::vector<std::string> splitTypes(const std::string &t) {
+	std::vector<std::string> out;
+	int depth = 0;
+	std::string cur;
+	for (char ch : t) {
+		if (ch == '[') depth++;
+		if (ch == ']') depth--;
+		if (ch == ',' && depth == 0) { out.push_back(cur); cur.clear(); continue; }
+		cur += ch;
+	}
+	out.push_back(cur);
+	for (auto &x : out) {
+		size_t a = x.find_first_not_of(' '), b = x.find_last_not_of(' ');
+		x = a == std::string::npos ? "" : x.substr(a, b - a + 1);
+	}
+	return out;
+}
+
 int Resolver::exprEnd(int start) const {
 	auto &c = doc.code;
 	int i = start, last = start;
+	if (start < (int)c.size() && c[start].is("<")) { // <x, y> ...
+		int m = vectorClose(c, start);
+		if (m > 0) { last = m; i = m + 1; }
+	}
 	while (i < (int)c.size()) {
 		auto &t = c[i];
 		if (i > start && t.line > c[last].endLine) break; // a new line ends the statement
@@ -626,14 +662,52 @@ Target Resolver::exprType(int start, int end, int depth) const {
 		std::string en = typeName(e);
 		cur.kind = Target::PrimT; cur.name = en.empty() ? "list" : "list[" + en + "]";
 		i = m + 1;
-	} else if (t.is("{")) {
-		int m = matching(i);
-		cur.kind = Target::PrimT; cur.name = "dict";
-		i = m < 0 ? end + 1 : m + 1;
-	} else if (t.is("(")) {
+	} else if (t.is("{")) { // {} and {k: v} are dicts, {a, b} a set
 		int m = matching(i);
 		if (m < 0) return none;
-		cur = exprType(i + 1, m - 1, depth + 1);
+		int colon = -1;
+		for (int k = i + 1, d = 0; k < m; k++) {
+			if (c[k].is("(") || c[k].is("[") || c[k].is("{")) d++;
+			else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) d--;
+			else if (d == 0 && c[k].is(":") && !(k + 1 < m && c[k + 1].is("=") && c[k + 1].offset == c[k].end)) { colon = k; break; }
+			else if (d == 0 && c[k].is(",")) break;
+		}
+		cur.kind = Target::PrimT;
+		if (m == i + 1) cur.name = "dict";
+		else if (colon > 0) {
+			std::string kn = typeName(exprType(i + 1, colon - 1, depth + 1)), vn = typeName(exprType(colon + 1, -1, depth + 1));
+			cur.name = kn.empty() || vn.empty() ? "dict" : "dict[" + kn + ", " + vn + "]";
+		} else {
+			std::string en = typeName(exprType(i + 1, -1, depth + 1));
+			cur.name = en.empty() ? "set" : "set[" + en + "]";
+		}
+		i = m + 1;
+	} else if (t.is("<")) { // <x, y>: a vector
+		int m = vectorClose(c, i);
+		if (m < 0) return none;
+		cur.kind = Target::PrimT; cur.name = "vector";
+		i = m + 1;
+	} else if (t.is("(")) { // (a) or a tuple (a, b)
+		int m = matching(i);
+		if (m < 0) return none;
+		std::vector<int> parts{i + 1};
+		for (int k = i + 1, d = 0; k < m; k++) {
+			if (c[k].is("(") || c[k].is("[") || c[k].is("{")) d++;
+			else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) d--;
+			else if (d == 0 && c[k].is("<")) { int v = vectorClose(c, k); if (v > 0 && v < m) k = v; }
+			else if (d == 0 && c[k].is(",")) parts.push_back(k + 1);
+		}
+		if (parts.size() > 1) {
+			std::string n = "tuple[";
+			for (size_t p = 0; p < parts.size(); p++) {
+				int pe = p + 1 < parts.size() ? parts[p + 1] - 2 : m - 1;
+				if (parts[p] > pe) continue; // (a,) trailing comma
+				std::string tn = typeName(exprType(parts[p], pe, depth + 1));
+				n += (p ? ", " : "") + (tn.empty() ? std::string("any") : tn);
+			}
+			cur.kind = Target::PrimT; cur.name = n + "]";
+		} else
+			cur = exprType(i + 1, m - 1, depth + 1);
 		i = m + 1;
 	} else if (t.kind == Tok::Ident) {
 		cur = resolve({t.text}, i, depth + 1);
@@ -656,7 +730,12 @@ Target Resolver::exprType(int start, int end, int depth) const {
 				if (cur.name == "str" && (n == "upper" || n == "lower" || n == "strip" || n == "replace" || n == "join")) { i += 2; continue; }
 				return none;
 			}
+			Target base = cur;
 			cur = member(cur, c[i + 1].text);
+			if (cur.kind == Target::LocalSymT && base.kind == Target::ObjectT && base.localClass >= 0 && doc.syms[cur.localSym].kind == SymKind::Field) {
+				Target ft = fieldType(base.localClass, c[i + 1].text, depth + 1);
+				if (ft.kind != Target::None) cur = ft;
+			}
 			i += 2;
 		} else if (c[i].is("(")) {
 			int m = matching(i);
@@ -666,9 +745,22 @@ Target Resolver::exprType(int start, int end, int depth) const {
 		} else if (c[i].is("[")) {
 			int m = matching(i);
 			if (m < 0) return none;
-			if (cur.kind == Target::PrimT && cur.name.rfind("list[", 0) == 0) cur = typeFromText(cur.name.substr(5, cur.name.size() - 6), cur.mod);
-			else if (cur.kind == Target::PrimT && cur.name == "str") { /* a character is a str */ }
+			bool slice = false;
+			for (int k = i + 1; k < m; k++) if (c[k].is(":")) slice = true;
+			if (cur.kind != Target::PrimT) return none;
+			if (slice) { /* a slice keeps the type */ }
+			else if (cur.name.rfind("dict[", 0) == 0) {
+				auto kv = splitTypes(cur.name.substr(5, cur.name.size() - 6));
+				cur = kv.size() == 2 ? typeFromText(kv[1], cur.mod) : Target();
+			} else if (cur.name.rfind("tuple[", 0) == 0) {
+				auto ts = splitTypes(cur.name.substr(6, cur.name.size() - 7));
+				int n = m == i + 2 && c[i + 1].kind == Tok::Number ? std::atoi(c[i + 1].text.c_str()) : -1;
+				if (n >= 0 && n < (int)ts.size()) cur = typeFromText(ts[n], cur.mod);
+				else if (!ts.empty() && std::all_of(ts.begin(), ts.end(), [&](const std::string &x) { return x == ts[0]; })) cur = typeFromText(ts[0], cur.mod);
+				else return none;
+			} else if (cur.name.rfind("list[", 0) == 0 || cur.name == "str") cur = elemType(cur);
 			else return none;
+			if (cur.kind == Target::None) return none;
 			i = m + 1;
 		} else
 			break;
@@ -682,6 +774,59 @@ Target Resolver::exprType(int start, int end, int depth) const {
 	}
 	if (i <= end && cur.kind == Target::PrimT && cur.name == "int" && (c[i].is("/") || c[i].is("**"))) { cur.name = "float"; }
 	return cur;
+}
+
+Target Resolver::elemType(const Target &t) const {
+	Target none;
+	if (t.kind != Target::PrimT) return none;
+	auto inner = [&](size_t prefix) { return t.name.substr(prefix, t.name.size() - prefix - 1); };
+	if (t.name.rfind("list[", 0) == 0) return typeFromText(inner(5), t.mod);
+	if (t.name.rfind("set[", 0) == 0) return typeFromText(inner(4), t.mod);
+	if (t.name.rfind("dict[", 0) == 0) { auto kv = splitTypes(inner(5)); return kv.size() == 2 ? typeFromText(kv[0], t.mod) : none; }
+	if (t.name.rfind("tuple[", 0) == 0) {
+		auto ts = splitTypes(inner(6));
+		if (!ts.empty() && std::all_of(ts.begin(), ts.end(), [&](const std::string &x) { return x == ts[0]; })) return typeFromText(ts[0], t.mod);
+		return none;
+	}
+	if (t.name == "str") return t;
+	if (t.name == "range") { Target b; b.kind = Target::PrimT; b.name = "int"; return b; }
+	return none;
+}
+
+Target Resolver::fieldType(int cls, const std::string &name, int depth) const {
+	Target none;
+	if (cls < 0 || depth > 6) return none;
+	auto &s = doc.syms[cls];
+	auto &c = doc.code;
+	int a = s.bodyOpen < 0 ? 0 : s.bodyOpen, b = s.bodyClose < 0 ? (int)c.size() - 1 : s.bodyClose;
+	Target fallback;
+	for (int k = a; k + 2 <= b; k++) {
+		if (!c[k].is("self") || !c[k + 1].is(".") || c[k + 2].text != name) continue;
+		int n = k + 2, e = n + 1;
+		if (e >= (int)c.size()) continue;
+		int p = k - 1;
+		while (p >= 0 && (c[p].is("const") || c[p].is("private") || c[p].is("public") || c[p].is("protected") || c[p].is("cached"))) p--;
+		bool isLet = p >= 0 && c[p].is("let");
+		bool walrus = c[e].is(":") && e + 1 < (int)c.size() && c[e + 1].is("=") && c[e + 1].offset == c[e].end;
+		if (c[e].is(":") && !walrus) { // let self.x: Type = ...
+			std::string ty;
+			int q = e + 1;
+			while (q < (int)c.size() && c[q].line == c[e].line && (c[q].kind == Tok::Ident || c[q].is("."))) ty += c[q++].text;
+			if (q < (int)c.size() && c[q].is("[")) { int m = matching(q); for (; m > 0 && q <= m; q++) ty += c[q].text; }
+			Target r = typeFromText(ty, nullptr);
+			if (r.kind != Target::None) return r;
+			if (q < (int)c.size() && c[q].is("=")) { e = q; }
+			else continue;
+		}
+		int rhs = walrus ? e + 2 : (c[e].is("=") && !(e + 1 < (int)c.size() && c[e + 1].is("="))) ? e + 1 : -1;
+		if (rhs < 0) continue;
+		Target r = exprType(rhs, -1, depth + 1);
+		if (r.kind == Target::ObjectT || r.kind == Target::PrimT) {
+			if (isLet) return r;
+			if (fallback.kind == Target::None) fallback = r;
+		}
+	}
+	return fallback;
 }
 
 Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) const {
@@ -720,12 +865,9 @@ Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) 
 		}
 		// for name in expr
 		if (i > 0 && c[i - 1].is("for") && c[e].is("in")) {
-			Target it = exprType(e + 1, -1, depth + 1);
-			if (it.kind == Target::PrimT && it.name.rfind("list[", 0) == 0) return typeFromText(it.name.substr(5, it.name.size() - 6), it.mod);
-			if (it.kind == Target::PrimT && it.name == "str") return it;
 			Target b; b.kind = Target::PrimT; b.name = "int";
-			if (c[e + 1].is("range")) return b;
-			return none;
+			if (e + 1 < (int)c.size() && c[e + 1].is("range")) return b;
+			return elemType(exprType(e + 1, -1, depth + 1));
 		}
 		if (!c[e].is("=")) continue;
 		if (e + 1 < (int)c.size() && c[e + 1].is("=")) continue; // == or ===

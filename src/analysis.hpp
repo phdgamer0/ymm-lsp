@@ -102,6 +102,10 @@ public:
 	int matching(int idx) const;
 	// What the callee name at idx (an identifier before "(") stands for, also after calls: a.b().c
 	Target calleeAt(int idx) const;
+	// Type of one element of a container type (list[T], set[T], dict[K, V] keys, str, range, vector)
+	Target elemType(const Target &container) const;
+	// Type of field `name` of a class defined in the file: `let self.name: T` or `let self.name = expr` in its methods
+	Target fieldType(int cls, const std::string &name, int depth) const;
 	// The type a call of `callee` produces
 	Target callOf(const Target &callee, int depth) const;
 

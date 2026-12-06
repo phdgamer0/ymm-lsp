@@ -239,6 +239,27 @@ hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("params.y
 hl = {(h["position"]["line"], h["label"]) for h in hints}
 check((4, ": str") in hl and (7, "win:") in hl, "inlay hints after `:=` and with @ parameter names (%s)" % sorted(hl))
 
+# sets, dicts, vectors, tuples, nested containers and fields
+src5 = ('define class G: {\n'
+        '   define function __construct__(): {\n'
+        '      let self.grid := [[0] * 4] * 4\n'
+        '   }\n'
+        '   define function f(): {\n'
+        '      let x = self.grid[0][1]\n'
+        '   }\n'
+        '}\n'
+        'define function main(): {\n'
+        '   let s = {2}\n'
+        '   let d = {"a": [<1, 2>]}\n'
+        '   let t = (1, "a")\n'
+        '   let v = d["a"][0]\n'
+        '}\n')
+open_doc("types5.ymm", src5)
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("types5.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 14, "character": 0}}})["result"]
+hl = {(h["position"]["line"], h["label"]) for h in hints}
+want = {(2, ": list[list[int]]"), (5, ": int"), (9, ": set[int]"), (10, ": dict[str, list[vector]]"), (11, ": tuple[int, str]"), (12, ": vector")}
+check(want <= hl, "types of sets, dicts, vectors, tuples, nested containers and fields (%s)" % sorted(hl))
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

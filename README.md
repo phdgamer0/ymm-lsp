@@ -25,7 +25,7 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   "format": { "indent_size": 4, "use_tabs": false, "max_blank_lines": 2, "trim_trailing_whitespace": true,
               "insert_final_newline": true, "space_after_comma": true, "indent_sections": true }
   ```
-- Inlay hints: the inferred type after `let name` and `for name` (`: Window`, `: list[int]`) and parameter names
+- Inlay hints: the inferred type after `let name` and `for name` (`: Window`, `: list[list[int]]`, `: set[int]`, `: dict[str, float]`, `: tuple[int, str]`, `: vector`, also `let self.x`) and parameter names
   before call arguments (`radius:`), left out where the argument is the parameter's name or a one-parameter built-in.
 - Hover (library items, built-ins, local definitions, diagnostic codes via `ymm explain`), signature help,
   go to definition (also `import "file.ymm"` and top-level names in other workspace files), find references /
