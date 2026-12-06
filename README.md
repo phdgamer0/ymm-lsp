@@ -38,7 +38,7 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   - `max_line_length` (0 = none): a longer line is wrapped at the commas of its outermost bracket (one element per
     line, the bracket's closer on its own line), else its one-line block is opened.
 - Folding ranges: blocks and brackets over several lines, block comments, runs of `~` comments, imports.
-- Inlay hints: every type a variable holds in its scope after `let name` (`: int | bool` when it is assigned
+- Inlay hints: every type a variable holds in its scope after `let name` (`: function(a: int, @b) -> int` for a function or lambda, `: int | bool` when it is assigned
   something else later, `: NoType` when nothing is known), `-> T` after a function without a declared return type
   (`-> None` without `return value`, `-> self` for `__construct__`), and the inferred type after `for name` (`: Window`, `: list[list[int]]`, `: set[int]`, `: dict[str, float]`, `: tuple[int, str]`, `: vector`, also `let self.x`) and parameter names
   before call arguments (`radius:`, `@win:`, `@const color:` with the parameter's `@`/`$`/`const`; for `range` the overload by argument count: `range(end)`, `range(start, end)`, `range(start, end, step)`), left out where the argument is the parameter's name or a one-parameter built-in.

@@ -112,6 +112,10 @@ public:
 	// What a function defined in the file returns: its returned types joined with " | ", "None" without a
 	// `return value`, "self" for a constructor
 	std::string returnType(int sym) const;
+	// Returned types of the body between the braces at open and close (nested functions skipped)
+	std::string bodyReturnType(int open, int close) const;
+	// "function(x: int, y) -> int"
+	std::string functionTypeName(const Callable &c, const std::string &ret) const;
 	// The type a call of `callee` produces
 	Target callOf(const Target &callee, int depth) const;
 

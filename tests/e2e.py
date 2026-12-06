@@ -299,6 +299,24 @@ check(s and len(s["signatures"]) == 3 and s["activeSignature"] == 0, "range has 
 folds = request("textDocument/foldingRange", {"textDocument": {"uri": uri("misc.ymm")}})["result"]
 check({(0, 8), (13, 22)} <= {(f["startLine"], f["endLine"]) for f in folds}, "folding ranges for classes and functions")
 
+# functions and lambdas as values
+src7 = ('define function add(a: int, @b) -> int: {\n'
+        '   return a + b\n'
+        '}\n'
+        'define function main(): {\n'
+        '   let f = add\n'
+        '   let l = define lambda function(x): {\n'
+        '      return "s"\n'
+        '   }\n'
+        '   let r = f(1, 2)\n'
+        '   let s = l(1)\n'
+        '}\n')
+open_doc("fns.ymm", src7)
+hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("fns.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 11, "character": 0}}})["result"]
+hl = {(h["position"]["line"], h["label"]) for h in hints}
+want = {(4, ": function(a: int, @b) -> int"), (5, ": function(x) -> str"), (8, ": int"), (9, ": str")}
+check(want <= hl, "types of functions and lambdas held in variables, and of their calls (%s)" % sorted(hl))
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

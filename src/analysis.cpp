@@ -440,7 +440,7 @@ Target Resolver::member(const Target &base, const std::string &name) const {
 // ---- types of expressions ------------------------------------------------------------------------------
 
 static const std::set<std::string> kPrimitive = {"int", "float", "num", "str", "bool", "bigint", "list", "dict", "set", "tuple",
-                                                  "vector", "function", "range", "any", "bytes"};
+                                                  "vector", "function", "lambda", "range", "any", "bytes"};
 
 int Resolver::matching(int idx) const {
 	auto &c = doc.code;
@@ -543,6 +543,11 @@ Target Resolver::typeFromText(const std::string &text0, const Module *ctx) const
 	Target t;
 	std::string text = trimS(text0);
 	while (!text.empty() && (text.back() == '?')) text.pop_back();
+	if (text.rfind("function(", 0) == 0 || text.rfind("lambda(", 0) == 0) { // a function type; its "->" part may hold a |
+		t.kind = Target::PrimT;
+		t.name = text;
+		return t;
+	}
 	// A | B | None: the one alternative that is not None
 	if (text.find('|') != std::string::npos && text.find('[') == std::string::npos) {
 		std::vector<std::string> alts;
@@ -604,6 +609,16 @@ std::string Resolver::typeName(const Target &t) const {
 Target Resolver::callOf(const Target &callee, int depth) const {
 	Target none;
 	if (depth > 6) return none;
+	if (callee.kind == Target::PrimT && (callee.name.rfind("function(", 0) == 0)) {
+		int depthB = 0;
+		for (size_t k = 0; k + 1 < callee.name.size(); k++) {
+			char ch = callee.name[k];
+			if (ch == '(' || ch == '[') depthB++;
+			else if (ch == ')' || ch == ']') depthB--;
+			else if (depthB == 0 && callee.name.compare(k, 4, " -> ") == 0) return typeFromText(callee.name.substr(k + 4), nullptr);
+		}
+		return none;
+	}
 	if (callee.kind == Target::ClassRef) {
 		Target obj;
 		obj.kind = Target::ObjectT; obj.mod = callee.mod; obj.cls = callee.cls; obj.localClass = callee.localClass; obj.name = callee.name;
@@ -688,6 +703,37 @@ Target Resolver::exprType(int start, int end, int depth) const {
 			cur.name = en.empty() ? "set" : "set[" + en + "]";
 		}
 		i = m + 1;
+	} else if (t.is("define") || t.is("lambda") || t.is("cached")) { // define lambda function(x): {...}
+		int f = i;
+		while (f <= end + 8 && f < (int)c.size() && !c[f].is("function")) f++;
+		if (f >= (int)c.size() || f + 1 >= (int)c.size() || !c[f + 1].is("(")) return none;
+		int pc = matching(f + 1);
+		if (pc < 0) return none;
+		Callable cl;
+		std::vector<int> starts{f + 2};
+		for (int k = f + 2, d = 0; k < pc; k++) {
+			if (c[k].is("(") || c[k].is("[") || c[k].is("{")) d++;
+			else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) d--;
+			else if (d == 0 && c[k].is(",")) starts.push_back(k + 1);
+		}
+		Sym tmp;
+		for (size_t p = 0; p < starts.size() && pc > f + 2; p++) {
+			int a = starts[p], b = p + 1 < starts.size() ? starts[p + 1] - 1 : pc;
+			tmp.paramText.push_back(doc.text.substr(c[a].offset, c[b - 1].end - c[a].offset));
+		}
+		cl = symCallable(tmp);
+		std::string ret;
+		int k = pc + 1;
+		if (k < (int)c.size() && c[k].is("->")) {
+			for (k++; k < (int)c.size() && (c[k].kind == Tok::Ident || c[k].is(".")); k++) ret += c[k].text;
+		}
+		int ob = k;
+		while (ob < (int)c.size() && !c[ob].is("{") && ob < k + 3) ob++;
+		int cb = ob < (int)c.size() && c[ob].is("{") ? matching(ob) : -1;
+		if (ret.empty() && cb > 0) ret = bodyReturnType(ob, cb);
+		cur.kind = Target::PrimT;
+		cur.name = functionTypeName(cl, ret);
+		return cur; // nothing follows a lambda literal in a declaration
 	} else if (t.is("<")) { // <x, y>: a vector
 		int m = vectorClose(c, i);
 		if (m < 0) return none;
@@ -771,6 +817,23 @@ Target Resolver::exprType(int start, int end, int depth) const {
 		} else
 			break;
 	}
+	if (cur.kind == Target::FunctionT && cur.fn) { // Raylib.get_time without a call
+		Target f; f.kind = Target::PrimT; f.name = functionTypeName(*cur.fn, cur.fn->returns.empty() ? "NoType" : cur.fn->returns);
+		cur = f;
+	} else if (cur.kind == Target::BuiltinFnT && cur.builtin) {
+		Callable cl = builtinCallable(*cur.builtin);
+		Target f; f.kind = Target::PrimT; f.name = functionTypeName(cl, "NoType");
+		cur = f;
+	} else if (cur.kind == Target::LocalSymT && cur.localSym >= 0 &&
+	           (doc.syms[cur.localSym].kind == SymKind::Function || doc.syms[cur.localSym].kind == SymKind::Method)) {
+		auto &sy = doc.syms[cur.localSym];
+		std::string ret;
+		for (int k = sy.bodyOpen - 1; k > 0 && k > sy.bodyOpen - 8; k--) // a declared "-> Type"
+			if (c[k].is("->")) { for (int q = k + 1; q < sy.bodyOpen && (c[q].kind == Tok::Ident || c[q].is(".")); q++) ret += c[q].text; break; }
+		if (ret.empty()) ret = returnType(cur.localSym);
+		Target f; f.kind = Target::PrimT; f.name = functionTypeName(symCallable(sy), ret);
+		cur = f;
+	}
 	if (cur.kind == Target::FieldT || cur.kind == Target::FunctionT) return none;
 	// a comparison or logic operator right after makes a bool
 	if (i <= end && (c[i].is("==") || c[i].is("===") || c[i].is("!=") || c[i].is("!==") || c[i].is("<") || c[i].is(">") || c[i].is("<=") ||
@@ -813,12 +876,23 @@ std::string Resolver::returnType(int sym) const {
 	auto &s = doc.syms[sym];
 	if (s.name == "__construct__") return "self";
 	if (s.bodyOpen < 0 || s.bodyClose < 0) return "";
+	return bodyReturnType(s.bodyOpen, s.bodyClose);
+}
+
+std::string Resolver::bodyReturnType(int open, int close) const {
 	auto &c = doc.code;
 	std::vector<std::string> types;
 	bool value = false;
-	for (int k = s.bodyOpen + 1; k < s.bodyClose; k++) {
-		if (!c[k].is("return") || doc.enclosingFunction(c[k].offset) != sym) continue;
-		if (k + 1 >= s.bodyClose || c[k + 1].line != c[k].line || c[k + 1].is("}")) continue; // a bare return
+	for (int k = open + 1; k < close; k++) {
+		if (c[k].is("function")) { // a nested function or lambda returns for itself: skip its body
+			int b = k + 1;
+			while (b < close && !c[b].is("{")) b++;
+			int m = matching(b);
+			if (m > 0) k = m;
+			continue;
+		}
+		if (!c[k].is("return")) continue;
+		if (k + 1 >= close || c[k + 1].line != c[k].line || c[k + 1].is("}")) continue; // a bare return
 		value = true;
 		std::string n = typeName(exprType(k + 1, -1, 1));
 		if (n.empty()) n = "NoType";
@@ -828,6 +902,16 @@ std::string Resolver::returnType(int sym) const {
 	std::string out;
 	for (auto &t : types) out += (out.empty() ? "" : " | ") + t;
 	return out;
+}
+
+std::string Resolver::functionTypeName(const Callable &c, const std::string &ret) const {
+	std::string s = "function(";
+	for (size_t i = 0; i < c.params.size(); i++) {
+		auto &p = c.params[i];
+		s += (i ? ", " : "") + p.mods + (p.variadic ? "*" : "") + p.name + (p.optional && !p.variadic ? "?" : "");
+		if (!p.type.empty()) s += ": " + p.type;
+	}
+	return s + ") -> " + (ret.empty() ? "NoType" : ret);
 }
 
 Target Resolver::elemType(const Target &t) const {
