@@ -317,6 +317,32 @@ hl = {(h["position"]["line"], h["label"]) for h in hints}
 want = {(4, ": function(a: int, @b) -> int"), (5, ": function(x) -> str"), (8, ": int"), (9, ": str")}
 check(want <= hl, "types of functions and lambdas held in variables, and of their calls (%s)" % sorted(hl))
 
+# argument types and counts checked before the program runs
+src8 = ('import Raylib\n'
+        'let const GRID: vector = <150, 150>\n'
+        'let const POS := (<800, 600> - GRID * 4) / 2\n'
+        'define function f(a: int(), b: int() | float(), c = 1) -> int(): {\n'
+        '   return a\n'
+        '}\n'
+        'define function g(@win: Window): {\n'
+        '   win.draw_rectangle_lines(POS, 1, GRID, 2, Raylib.Color.RED)\n'
+        '   f("x", 2.5)\n'
+        '   f(1, 2, 3, 4)\n'
+        '   f(1)\n'
+        '   f(1, 2.5)\n'
+        '   win.draw_circle(<1, 2>, 3.0, Raylib.Color.RED)\n'
+        '}\n')
+notify("textDocument/didOpen", {"textDocument": {"uri": uri("typed.ymm"), "languageId": "ymm", "version": 1, "text": src8}})
+diags = wait_diag(uri("typed.ymm"), lambda ds: any(x.get("source") == "ymm-lsp" for x in ds)) or []
+got = sorted((x["range"]["start"]["line"], x["message"]) for x in diags if x.get("source") == "ymm-lsp")
+want = [(7, "argument 1 (pos_x) of Raylib.Window.draw_rectangle_lines must be int, not vector"),
+        (7, "argument 3 (width) of Raylib.Window.draw_rectangle_lines must be int, not vector"),
+        (8, "argument 1 (a) of f must be int, not str"),
+        (9, "f takes 3 arguments, got 4"),
+        (10, "f needs 2 arguments, got 1")]
+check(got == want or [g for g in got if g[0] != 12] == want, "argument types and counts checked in the editor (%s)" % got)
+check(not any(l == 11 for l, _ in got), "a float is accepted by int() | float()")
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

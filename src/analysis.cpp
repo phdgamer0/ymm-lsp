@@ -637,6 +637,15 @@ Target Resolver::callOf(const Target &callee, int depth) const {
 	if (callee.kind == Target::LocalSymT && callee.localSym >= 0) {
 		auto &s = doc.syms[callee.localSym];
 		if ((s.kind != SymKind::Function && s.kind != SymKind::Method) || s.bodyOpen < 0 || s.bodyClose < 0) return none;
+		if (exact_) { // only a declared "-> Type"
+			for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 8; i--)
+				if (doc.code[i].is("->")) {
+					std::string ty;
+					for (int k = i + 1; k < s.bodyOpen && (doc.code[k].kind == Tok::Ident || doc.code[k].is(".")); k++) ty += doc.code[k].text;
+					return typeFromText(ty, nullptr);
+				}
+			return none;
+		}
 		// a declared return type "): Type: {" or the first `return expr` of the body
 		for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 6; i--)
 			if (doc.code[i].is("->") && i + 1 < s.bodyOpen) {
@@ -665,7 +674,9 @@ Target Resolver::exprType(int start, int end, int depth) const {
 	auto &t = c[i];
 	if (t.kind == Tok::Number) {
 		cur.kind = Target::PrimT;
-		bool fl = t.text.find('.') != std::string::npos || ((t.text.find('e') != std::string::npos || t.text.find('E') != std::string::npos) && t.text.find("0x") != 0) || t.text.back() == 'f';
+		bool radix = t.text.size() > 1 && t.text[0] == '0' && std::string("xXbBoO").find(t.text[1]) != std::string::npos; // 0xE6 is an int
+		bool fl = !radix && (t.text.find('.') != std::string::npos || t.text.find('e') != std::string::npos || t.text.find('E') != std::string::npos ||
+		                     t.text.back() == 'f' || t.text.back() == 'F');
 		cur.name = fl ? "float" : "int";
 		i++;
 	} else if (t.kind == Tok::String || t.kind == Tok::FString) {
@@ -762,6 +773,18 @@ Target Resolver::exprType(int start, int end, int depth) const {
 			cur = exprType(i + 1, m - 1, depth + 1);
 		i = m + 1;
 	} else if (t.kind == Tok::Ident) {
+		bool variable = false;
+		if (exact_) {
+			int fnUse = doc.enclosingFunction(t.offset);
+			for (auto &sy : doc.syms)
+				if ((sy.kind == SymKind::Variable || sy.kind == SymKind::Param) && sy.name == t.text && (sy.owner == fnUse || sy.owner < 0)) variable = true;
+		}
+		if (variable) {
+			cur = certainVarType(t.text, i, depth + 1);
+			if (cur.kind == Target::None) return none;
+			i++;
+			goto postfix;
+		}
 		cur = resolve({t.text}, i, depth + 1);
 		if (cur.kind == Target::LocalSymT) { // a variable whose type is not known
 			auto &s = doc.syms[cur.localSym];
@@ -774,6 +797,7 @@ Target Resolver::exprType(int start, int end, int depth) const {
 	} else
 		return none;
 	// postfix: .name  (args)  [index]
+postfix:
 	while (i <= end && cur.kind != Target::None) {
 		if (c[i].is(".") && i + 1 <= end && c[i + 1].kind == Tok::Ident) {
 			if (cur.kind == Target::PrimT || cur.kind == Target::FieldT || cur.kind == Target::ValueT) {
@@ -835,14 +859,145 @@ Target Resolver::exprType(int start, int end, int depth) const {
 		cur = f;
 	}
 	if (cur.kind == Target::FieldT || cur.kind == Target::FunctionT) return none;
-	// a comparison or logic operator right after makes a bool
+	// arithmetic, left to right: the result type of a + b * c is the promotion of all three
+	while (i <= end && cur.kind != Target::None && isArithmetic(c[i])) {
+		std::string op = c[i].text;
+		int oe = operandEnd(i + 1, end);
+		if (oe < 0) { if (exact_) return none; break; }
+		Target rhs = exprType(i + 1, oe, depth + 1);
+		Target r = binaryType(cur, op, rhs);
+		if (r.kind == Target::None) {
+			if (exact_) return none;
+			break; // keep the left operand's type as a guess
+		}
+		cur = r;
+		i = oe + 1;
+	}
+	// a comparison or logic operator makes a bool
 	if (i <= end && (c[i].is("==") || c[i].is("===") || c[i].is("!=") || c[i].is("!==") || c[i].is("<") || c[i].is(">") || c[i].is("<=") ||
 	                 c[i].is(">=") || c[i].is("and") || c[i].is("or") || c[i].is("is") || c[i].is("in"))) {
 		Target b; b.kind = Target::PrimT; b.name = "bool";
 		return b;
 	}
-	if (i <= end && cur.kind == Target::PrimT && cur.name == "int" && (c[i].is("/") || c[i].is("**"))) { cur.name = "float"; }
+	if (exact_ && i <= end) return none; // something else follows (x if c else y, ...): not certain
 	return cur;
+}
+
+bool Resolver::isArithmetic(const Token &t) {
+	for (const char *op : {"+", "-", "*", "/", "//", "%", "**", "<<", ">>", "&&", "||", "^^", "..", "..."})
+		if (t.is(op)) return true;
+	return false;
+}
+
+int Resolver::operandEnd(int start, int end) const {
+	auto &c = doc.code;
+	int k = start;
+	while (k <= end && (c[k].is("-") || c[k].is("+") || c[k].is("!!") || c[k].is("@") || c[k].is("$"))) k++;
+	if (k > end) return -1;
+	if (c[k].is("(") || c[k].is("[") || c[k].is("{")) { int m = matching(k); if (m < 0 || m > end) return -1; k = m + 1; }
+	else if (c[k].is("<")) { int m = vectorClose(c, k); if (m < 0 || m > end) return -1; k = m + 1; }
+	else if (c[k].kind == Tok::Ident || c[k].kind == Tok::Number || c[k].kind == Tok::String || c[k].kind == Tok::FString) k++;
+	else return -1;
+	while (k <= end) {
+		if (c[k].is(".") && k + 1 <= end && c[k + 1].kind == Tok::Ident) k += 2;
+		else if (c[k].is("(") || c[k].is("[")) { int m = matching(k); if (m < 0 || m > end) return -1; k = m + 1; }
+		else break;
+	}
+	return k - 1;
+}
+
+Target Resolver::binaryType(const Target &a, const std::string &op, const Target &b) const {
+	Target none, r;
+	r.kind = Target::PrimT;
+	if (op == ".." || op == "...") { r.name = "range"; return r; }
+	if (a.kind != Target::PrimT || b.kind != Target::PrimT) return none;
+	auto base = [](const std::string &n) { return n.substr(0, n.find('[')); };
+	std::string x = base(a.name), y = base(b.name);
+	auto num = [](const std::string &n) { return n == "int" || n == "bool" || n == "float"; };
+	if (num(x) && num(y)) {
+		if (op == "<<" || op == ">>" || op == "&&" || op == "||" || op == "^^") { if (x == "float" || y == "float") return none; r.name = "int"; return r; }
+		r.name = (op == "/" || x == "float" || y == "float") ? "float" : "int";
+		return r;
+	}
+	bool arith = op == "+" || op == "-" || op == "*" || op == "/" || op == "//" || op == "%";
+	if (arith && ((x == "vector" && (num(y) || y == "vector")) || (num(x) && y == "vector"))) { r.name = "vector"; return r; }
+	if (x == "str" && ((op == "+" && y == "str") || (op == "*" && (y == "int" || y == "bool")) || op == "%")) { r.name = "str"; return r; }
+	if (y == "str" && op == "*" && x == "int") { r.name = "str"; return r; }
+	if (x == "list" && ((op == "+" && y == "list") || (op == "*" && y == "int"))) { r.name = (op == "+" && a.name != b.name) ? "list" : a.name; return r; }
+	if (y == "list" && op == "*" && x == "int") { r.name = b.name; return r; }
+	return none;
+}
+
+// "<" that opens a vector literal (an operand is expected there), not a comparison
+static bool opensVector(const std::vector<Token> &c, int k) {
+	if (!c[k].is("<")) return false;
+	if (k == 0) return true;
+	auto &p = c[k - 1];
+	if (p.kind == Tok::Punct) return !(p.is(")") || p.is("]") || p.is("}"));
+	return p.is("return") || p.is("in") || p.is("and") || p.is("or") || p.is("not") || p.is("is") || p.is("then") || p.is("do") || p.is("else");
+}
+
+std::vector<std::pair<int, int>> Resolver::splitArgs(int open, int close) const {
+	auto &c = doc.code;
+	std::vector<std::pair<int, int>> out;
+	int s0 = open + 1;
+	for (int k = open + 1; k <= close; k++) {
+		if (k < close && (c[k].is("(") || c[k].is("[") || c[k].is("{"))) { int m = matching(k); if (m > 0 && m < close) k = m; continue; }
+		if (k < close && opensVector(c, k)) { int m = vectorClose(c, k); if (m > 0 && m < close) k = m; continue; }
+		if (k == close || c[k].is(",")) {
+			if (k - 1 >= s0) out.push_back({s0, k - 1});
+			s0 = k + 1;
+		}
+	}
+	return out;
+}
+
+Target Resolver::certainVarType(const std::string &name, int useIdx, int depth) const {
+	Target none;
+	if (depth > 8) return none;
+	auto &c = doc.code;
+	int fn = doc.enclosingFunction(c[useIdx].offset);
+	// a parameter: its declared type (the language checks it at the call)
+	if (fn >= 0) {
+		Callable cl = symCallable(doc.syms[fn]);
+		for (auto &p : cl.params)
+			if (p.name == name) return p.type.empty() ? none : typeFromText(p.type, nullptr);
+	}
+	for (int scope : {fn, -1}) {
+		if (scope == -1 && fn == -1 && scope != fn) break;
+		int a = scope >= 0 ? doc.syms[scope].bodyOpen : 0, b = scope >= 0 ? doc.syms[scope].bodyClose : (int)c.size() - 1;
+		if (a < 0 || b < 0) continue;
+		bool declared = false;
+		Target agreed;
+		for (int k = a; k <= b && k + 1 < (int)c.size(); k++) {
+			if (c[k].kind != Tok::Ident || c[k].text != name || (k > 0 && c[k - 1].is("."))) continue;
+			if (doc.enclosingFunction(c[k].offset) != scope) continue;
+			int p = k - 1;
+			while (p >= 0 && (c[p].is("const") || c[p].is("private") || c[p].is("public") || c[p].is("protected") || c[p].is("cached"))) p--;
+			bool isLet = p >= 0 && c[p].is("let");
+			if (isLet && c[k + 1].is(":")) { // let x: Type: the language keeps it
+				std::string ty;
+				int q = k + 2;
+				while (q < (int)c.size() && c[q].line == c[k].line && (c[q].kind == Tok::Ident || c[q].is(".") || c[q].is("|"))) ty += c[q++].text;
+				if (q < (int)c.size() && c[q].is("(") && matching(q) > 0) q = matching(q) + 1;
+				if (q < (int)c.size() && c[q].is("[")) { int m = matching(q); for (; m > 0 && q <= m; q++) ty += c[q].is(",") ? ", " : c[q].text; }
+				return typeFromText(ty, nullptr);
+			}
+			if (p >= 0 && c[p].is("for") && c[k + 1].is("in")) { declared = true; agreed = elemType(exprType(k + 2, -1, depth + 1)); if (agreed.kind == Target::None) return none; continue; }
+			if (!(c[k + 1].is("=") || c[k + 1].is(":=") || c[k + 1].is("+=") || c[k + 1].is("-=") || c[k + 1].is("*=") || c[k + 1].is("/=") || c[k + 1].is("//=") || c[k + 1].is("%=") || c[k + 1].is("**="))) {
+				if (isLet) { declared = true; return none; } // let x without a value
+				continue;
+			}
+			if (!c[k + 1].is("=") && !c[k + 1].is(":=")) return none; // x += ...: leave it to the language
+			if (isLet) declared = true;
+			Target r = exprType(k + 2, -1, depth + 1);
+			if (r.kind == Target::None) return none;
+			if (agreed.kind != Target::None && typeName(agreed) != typeName(r)) return none;
+			agreed = r;
+		}
+		if (declared) return agreed;
+	}
+	return none;
 }
 
 std::string Resolver::typeUnion(int nameIdx) const {
@@ -960,6 +1115,12 @@ Target Resolver::fieldType(int cls, const std::string &name, int depth) const {
 		int rhs = (walrus || c[e].is("=")) ? e + 1 : -1;
 		if (rhs < 0) continue;
 		Target r = exprType(rhs, -1, depth + 1);
+		if (exact_) { // every assignment must agree
+			if (r.kind == Target::None) return none;
+			if (fallback.kind != Target::None && typeName(fallback) != typeName(r)) return none;
+			fallback = r;
+			continue;
+		}
 		if (r.kind == Target::ObjectT || r.kind == Target::PrimT) {
 			if (isLet) return r;
 			if (fallback.kind == Target::None) fallback = r;
@@ -1134,12 +1295,17 @@ Callable symCallable(const Sym &s) {
 		if (eq != std::string::npos) txt = txt.substr(0, eq);
 		size_t colon = txt.find(':');
 		if (colon != std::string::npos) {
-			q.type = trimP(txt.substr(colon + 1));
-			size_t paren = q.type.find('('); // Type(default): an optional parameter
-			if (paren != std::string::npos) {
-				q.optional = true;
-				q.type = trimP(q.type.substr(0, paren));
+			// Type(default) makes the parameter optional; Type() and A() | B() only name types
+			std::string raw = trimP(txt.substr(colon + 1)), ty;
+			int depth = 0;
+			std::string inside;
+			for (char ch : raw) {
+				if (ch == '(') { if (depth++ == 0) { inside.clear(); continue; } }
+				else if (ch == ')') { if (--depth == 0) { if (!trimP(inside).empty()) q.optional = true; continue; } }
+				if (depth > 0) inside += ch;
+				else ty += ch;
 			}
+			q.type = trimP(ty);
 		}
 		// the name without @ / $ / const in front; those are kept in mods ("@const ")
 		std::string nm = trimP(txt.substr(0, colon));
@@ -1230,8 +1396,11 @@ const Callable *Resolver::callable(const Target &t, Callable &storage, int argc)
 		if (s.kind == SymKind::Function || s.kind == SymKind::Method) return fromSym(s, false);
 	}
 	if (t.kind == Target::ClassRef && t.localClass >= 0) {
-		for (auto &s : doc.syms)
-			if (s.owner == t.localClass && s.kind == SymKind::Method && s.name == "__construct__") return fromSym(s, false);
+		// its own constructor, else the nearest parent's
+		for (int cls = t.localClass, k = 0; cls >= 0 && k < 8; cls = doc.findClass(doc.syms[cls].parent), k++)
+			for (auto &s : doc.syms)
+				if (s.owner == cls && s.kind == SymKind::Method && s.name == "__construct__") return fromSym(s, false);
+		if (!doc.syms[t.localClass].parent.empty() && doc.findClass(doc.syms[t.localClass].parent) < 0) return nullptr; // a library parent
 		storage = Callable();
 		storage.name = doc.syms[t.localClass].name;
 		return &storage;

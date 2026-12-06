@@ -45,7 +45,12 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
 - Hover (library items, built-ins, local definitions, diagnostic codes via `ymm explain`), signature help,
   go to definition (also `import "file.ymm"` and top-level names in other workspace files), find references /
   document highlight (by name, within the file), document symbols, workspace symbols (open + workspace `.ymm` files).
-- Without a compiler everything but diagnostics works; one `window/showMessage` warning is sent.
+- Argument checks (errors, source `ymm-lsp`) that the compiler does not make yet: the number of arguments and
+  their types in calls of library functions and methods, constructors, and functions defined in the file
+  (overloads: one definition must fit). Only certain types count: literals, annotations, declared return types,
+  constructors, library signatures, variables whose every assignment has the same type, and arithmetic on those.
+  Unknown types are never reported.
+- Without a compiler everything but compiler diagnostics works; one `window/showMessage` warning is sent.
 
 ## Build and test
 

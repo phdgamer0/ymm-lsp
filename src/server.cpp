@@ -160,14 +160,174 @@ json Server::toLspDiag(const Doc &d, const Diag &g) const {
 	return j;
 }
 
+// ---- argument types the compiler does not check yet ------------------------------------------------
+
+// base of a type text: "list[int]" -> "list", "function(x) -> int" -> "function", "Raylib.Window" -> "Window"
+static std::string typeBase(std::string t) {
+	while (!t.empty() && (t.back() == '?' || t.back() == ' ')) t.pop_back();
+	size_t a = t.find_first_not_of(' ');
+	t = a == std::string::npos ? "" : t.substr(a);
+	size_t cut = t.find_first_of("[(");
+	if (cut != std::string::npos) t = t.substr(0, cut);
+	size_t dot = t.rfind('.');
+	if (dot != std::string::npos) t = t.substr(dot + 1);
+	if (t == "string") t = "str";
+	if (t == "dictionary") t = "dict";
+	if (t == "lambda") t = "function";
+	return t;
+}
+
+static std::vector<std::string> typeAlternatives(const std::string &t) {
+	std::vector<std::string> out;
+	int depth = 0;
+	std::string cur;
+	for (char ch : t) {
+		if (ch == '[' || ch == '(') depth++;
+		if (ch == ']' || ch == ')') depth--;
+		if (ch == '|' && depth == 0) { out.push_back(cur); cur.clear(); continue; }
+		cur += ch;
+	}
+	out.push_back(cur);
+	return out;
+}
+
+// false only when the argument's type is known and none of the parameter's types takes it
+static bool accepts(const Resolver &r, const Doc &d, const Target &arg, const std::string &param) {
+	if (param.empty() || param.find("function(") == 0) return true;
+	std::vector<std::string> argNames; // the argument's type and, for objects, its parents
+	if (arg.kind == Target::PrimT) {
+		if (arg.name.find('|') != std::string::npos && arg.name.find("function(") != 0) return true; // a union: unsure
+		argNames.push_back(typeBase(arg.name));
+	} else if (arg.kind == Target::ObjectT) {
+		if (arg.cls) {
+			const ClassDef *c = arg.cls;
+			for (int k = 0; c && k < 8; k++) { argNames.push_back(c->name); c = (c->parent.empty() || !arg.mod) ? nullptr : arg.mod->cls(c->parent); }
+		} else if (arg.localClass >= 0) {
+			int c = arg.localClass;
+			for (int k = 0; c >= 0 && k < 8; k++) { argNames.push_back(d.syms[c].name); c = d.findClass(d.syms[c].parent); }
+		}
+	} else
+		return true;
+	if (argNames.empty()) return true;
+	const std::string &a = argNames[0];
+	if (a == "None" || a == "range" || a == "any" || a == "NoType") return true;
+	(void)r;
+	for (auto &alt : typeAlternatives(param)) {
+		std::string b = typeBase(alt);
+		if (b.empty() || b == "any" || b == "NoType" || b == "object") return true;
+		for (auto &n : argNames)
+			if (n == b) return true;
+		bool numA = a == "int" || a == "bool" || a == "float" || a == "bigint", numB = b == "int" || b == "float" || b == "num" || b == "bigint" || b == "bool";
+		if (numA && numB && !(a == "float" && (b == "int" || b == "bigint" || b == "bool"))) return true; // a bool is a number; a float is not an int
+	}
+	return false;
+}
+
+json Server::typeDiagnostics(const Doc &d) {
+	json out = json::array();
+	Resolver r(lib_, d);
+	auto &c = d.code;
+	int n = (int)c.size();
+	for (int i = 1; i < n; i++) {
+		if (!c[i].is("(") || c[i - 1].kind != Tok::Ident || c[i - 1].end != c[i].offset || (i > 1 && c[i - 2].is("function"))) continue;
+		int m = r.matching(i);
+		if (m < 0) continue;
+		r.setExact(false);
+		Target t = r.calleeAt(i - 1);
+		if (t.kind != Target::FunctionT && t.kind != Target::ClassRef && t.kind != Target::LocalSymT) continue; // built-ins: no types
+		if (c[i - 1].is("super")) continue; // super(): the parent, not a constructor call
+		if (t.mod && t.mod->source == "builtin") continue; // hand-written signatures of the language's own modules
+		r.setExact(true);
+		auto args = r.splitArgs(i, m);
+		bool skip = false;
+		for (auto &a : args) // keyword or spread arguments: leave the call to the language
+			if (c[a.first].is("*") || c[a.first].is("**") || (a.first + 1 <= a.second && c[a.first].kind == Tok::Ident && c[a.first + 1].is("="))) skip = true;
+		if (skip) continue;
+		// the callables to try: a function defined several times in the file is overloaded
+		std::vector<Callable> cands;
+		{
+			Callable storage;
+			const Callable *cc = r.callable(t, storage, (int)args.size());
+			if (!cc) continue;
+			if (t.kind == Target::ClassRef && t.cls && !t.cls->hasCtor) continue;
+			if (t.kind == Target::LocalSymT && d.syms[t.localSym].kind != SymKind::Function && d.syms[t.localSym].kind != SymKind::Method) continue;
+			cands.push_back(*cc);
+			if (t.kind == Target::ClassRef && t.localClass >= 0) { // several constructors: overloads
+				int owner = -1;
+				for (int cls = t.localClass, k = 0; cls >= 0 && k < 8 && owner < 0; cls = d.findClass(d.syms[cls].parent), k++)
+					for (auto &o : d.syms)
+						if (o.owner == cls && o.kind == SymKind::Method && o.name == "__construct__") { owner = cls; break; }
+				int seen = 0;
+				for (auto &o : d.syms)
+					if (o.owner == owner && o.kind == SymKind::Method && o.name == "__construct__" && seen++ > 0) cands.push_back(symCallable(o));
+			}
+			if (t.kind == Target::LocalSymT)
+				for (size_t k = 0; k < d.syms.size(); k++) {
+					auto &o = d.syms[k];
+					auto &me = d.syms[t.localSym];
+					if ((int)k != t.localSym && o.kind == me.kind && o.name == me.name && o.owner == me.owner) cands.push_back(symCallable(o));
+				}
+		}
+		std::string fname = t.kind == Target::LocalSymT ? d.syms[t.localSym].name : (t.qualifier.empty() ? cands[0].name : t.qualifier + "." + cands[0].name);
+		if (t.kind == Target::ClassRef) fname = t.name;
+		auto rangeOf = [&](int a, int b) { return range(d, c[a].line, c[a].col, c[b].endLine, c[b].endCol); };
+		struct Issue { int a, b; std::string msg; };
+		std::vector<Target> argTypes;
+		for (auto &a : args) argTypes.push_back(r.exprType(a.first, a.second));
+		auto check = [&](const Callable &cc) {
+			std::vector<Issue> iss;
+			auto &ps = cc.params;
+			int req = 0, max = 0;
+			bool variadic = false;
+			for (auto &p : ps) { if (p.variadic) variadic = true; else { max++; if (!p.optional) req++; } }
+			if ((int)args.size() < req) {
+				iss.push_back({i - 1, i - 1, fname + " needs " + std::to_string(req) + " argument" + (req == 1 ? "" : "s") + ", got " + std::to_string(args.size())});
+				return iss;
+			}
+			if (!variadic && (int)args.size() > max) {
+				iss.push_back({args[max].first, args.back().second, fname + " takes " + std::to_string(max) + " argument" + (max == 1 ? "" : "s") + ", got " + std::to_string(args.size())});
+				return iss;
+			}
+			for (size_t k = 0; k < args.size() && !ps.empty(); k++) {
+				auto &p = ps[std::min(k, ps.size() - 1)];
+				if (k >= ps.size() && !p.variadic) break;
+				if (accepts(r, d, argTypes[k], p.type)) continue;
+				std::string got = argTypes[k].kind == Target::PrimT ? argTypes[k].name : r.typeName(argTypes[k]);
+				iss.push_back({args[k].first, args[k].second, "argument " + std::to_string(k + 1) + " (" + p.name + ") of " + fname + " must be " + p.type + ", not " + got});
+			}
+			return iss;
+		};
+		std::vector<Issue> first;
+		bool fits = false;
+		for (size_t k = 0; k < cands.size() && !fits; k++) {
+			auto iss = check(cands[k]);
+			if (iss.empty()) fits = true;
+			else if (k == 0) first = iss;
+		}
+		if (fits) continue;
+		if (cands.size() > 1) { // no overload takes these arguments: one message at the call
+			out.push_back({{"range", rangeOf(i - 1, m)}, {"severity", 1}, {"code", "type-mismatch"}, {"source", "ymm-lsp"},
+			               {"message", "no definition of " + fname + " takes these arguments (" + first[0].msg + ")"}});
+			continue;
+		}
+		for (auto &is : first)
+			out.push_back({{"range", rangeOf(is.a, is.b)}, {"severity", 1}, {"code", "type-mismatch"}, {"source", "ymm-lsp"}, {"message", is.msg}});
+	}
+	return out;
+}
+
 void Server::publishDiagnostics(Doc &d) {
-	if (compiler_.empty()) return;
+	json typed = typeDiagnostics(d);
+	if (compiler_.empty()) {
+		notify("textDocument/publishDiagnostics", {{"uri", d.uri}, {"version", d.version}, {"diagnostics", typed}});
+		return;
+	}
 	std::string path = uriToPath(d.uri), out;
 	std::string dir = path.empty() ? "" : fs::path(path).parent_path().string();
 	std::string base = path.empty() ? "buffer.ymm" : fs::path(path).filename().string();
 	if (!compileBuffer(compiler_, dir, base, d.text, out)) return;
 	auto diags = parseDiagnostics(out);
-	json arr = json::array();
+	json arr = typed;
 	for (auto &g : diags) {
 		if (!g.file.empty() && fs::path(g.file).filename() != base) { // reported inside another file
 			g.message = "(in " + g.file + ") " + g.message;
@@ -591,24 +751,15 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 			if (m < 0 || m == i + 1) continue;
 			Target t = r.calleeAt(i - 1);
 			if (t.kind == Target::None || t.kind == Target::KeywordT) continue;
-			int argc = 1;
-			for (int k = i + 1, dd = 0; k < m; k++) {
-				if (c[k].is("(") || c[k].is("[") || c[k].is("{")) dd++;
-				else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) dd--;
-				else if (c[k].is(",") && dd == 0 && k + 1 < m) argc++;
-			}
+			auto argRanges = r.splitArgs(i, m);
+			int argc = (int)argRanges.size();
 			Callable storage;
 			const Callable *cc = r.callable(t, storage, argc);
 			if (!cc || cc->params.empty()) continue;
 			// print(x), length(x): the name says it; an overloaded one (range(end)) shows which argument it is
 			if (t.kind == Target::BuiltinFnT && cc->params.size() == 1 && t.builtin->sigs.size() < 2) continue;
-			std::vector<int> starts{i + 1};
-			for (int k = i + 1, depth = 0; k < m; k++) {
-				if (c[k].kind != Tok::Punct) continue;
-				if (c[k].is("(") || c[k].is("[") || c[k].is("{")) depth++;
-				else if (c[k].is(")") || c[k].is("]") || c[k].is("}")) depth--;
-				else if (c[k].is(",") && depth == 0 && k + 1 < m) starts.push_back(k + 1);
-			}
+			std::vector<int> starts;
+			for (auto &ar : argRanges) starts.push_back(ar.first);
 			auto &ps = cc->params;
 			for (size_t a = 0; a < starts.size(); a++) {
 				size_t pi = a < ps.size() ? a : ps.size() - 1;

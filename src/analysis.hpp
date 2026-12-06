@@ -77,8 +77,17 @@ struct Target {
 };
 
 class Resolver {
+	bool exact_ = false;
+
 public:
 	Resolver(const Library &lib, const Doc &doc) : lib(lib), doc(doc) {}
+	// Exact mode (for diagnostics): a type only when it is certain: literals, annotations, declared return types,
+	// constructors, library signatures, variables whose every assignment has the same type; whole expressions only.
+	void setExact(bool on) { exact_ = on; }
+	// The arguments between the brackets at open and close: [first, last] code-token ranges (vectors <a, b> kept whole)
+	std::vector<std::pair<int, int>> splitArgs(int open, int close) const;
+	// A variable's type in exact mode
+	Target certainVarType(const std::string &name, int useIdx, int depth) const;
 	// Resolve chain (identifiers joined by dots) used at code-token index tokIdx.
 	Target resolve(const std::vector<std::string> &chain, int tokIdx, int depth = 0) const;
 	// Type (ObjectT) of the value produced by calling `chain(...)`.
@@ -116,6 +125,11 @@ public:
 	std::string bodyReturnType(int open, int close) const;
 	// "function(x: int, y) -> int"
 	std::string functionTypeName(const Callable &c, const std::string &ret) const;
+	// Arithmetic between two types (int + float -> float, vector * int -> vector, str + str -> str, ...)
+	Target binaryType(const Target &a, const std::string &op, const Target &b) const;
+	static bool isArithmetic(const Token &t);
+	// Last token of the operand (unary, primary, .name, calls, indexes) that starts at start
+	int operandEnd(int start, int end) const;
 	// The type a call of `callee` produces
 	Target callOf(const Target &callee, int depth) const;
 

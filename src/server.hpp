@@ -55,6 +55,7 @@ private:
 	void applySettings(const json &s);
 	void scheduleDiagnostics(const std::string &uri, bool immediately);
 	void publishDiagnostics(Doc &d);
+	json typeDiagnostics(const Doc &d);
 	json toLspDiag(const Doc &d, const Diag &g) const;
 	json workspaceSymbols(const std::string &query);
 	std::vector<const Doc *> workspaceDocs();
