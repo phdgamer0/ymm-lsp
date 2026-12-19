@@ -4,6 +4,7 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <regex>
+#include <set>
 #include <sstream>
 
 namespace ymm {
@@ -44,6 +45,7 @@ static Callable parseCallable(const json &j) {
 	c.returns = str(j, "returns");
 	c.doc = str(j, "doc");
 	c.sig = str(j, "sig");
+	c.isStatic = j.value("static", false);
 	if (j.contains("params") && j["params"].is_array())
 		for (auto &p : j["params"]) {
 			Param q;
@@ -51,6 +53,8 @@ static Callable parseCallable(const json &j) {
 			q.type = str(p, "type");
 			q.optional = p.value("optional", false);
 			q.variadic = p.value("variadic", false);
+			q.ref = p.value("ref", false);
+			if (q.ref) q.mods = "@";
 			c.params.push_back(q);
 		}
 	return c;
@@ -77,16 +81,108 @@ static std::vector<std::string> fieldsFromDoc(const std::string &doc) {
 	return out;
 }
 
+
+// ---- signature rows: "@Mod.f(int, float?) -> int", "Mod.Class.m(*T) -> R" (see y---lang/docs/libraries.md) ----------
+
+static std::vector<std::string> splitTop(const std::string &s, char sep) {
+	std::vector<std::string> out;
+	int depth = 0;
+	std::string cur;
+	for (char ch : s) {
+		if (ch == '[' || ch == '(') depth++;
+		if (ch == ']' || ch == ')') depth--;
+		if (ch == sep && depth == 0) { out.push_back(cur); cur.clear(); continue; }
+		cur += ch;
+	}
+	if (!cur.empty() || !out.empty()) out.push_back(cur);
+	return out;
+}
+static std::string trimSp(std::string x) {
+	size_t a = x.find_first_not_of(" \t"), b = x.find_last_not_of(" \t");
+	return a == std::string::npos ? std::string() : x.substr(a, b - a + 1);
+}
+
+struct Row {
+	bool at = false; // a leading '@': a module function, a static function or a constructor
+	std::vector<std::string> path; // Mod, [Class], name
+	Callable fn;
+};
+
+static bool parseRow(const std::string &row0, Row &out) {
+	std::string row = trimSp(row0);
+	if (row.empty()) return false;
+	if (row[0] == '@') { out.at = true; row.erase(0, 1); }
+	size_t open = row.find('(');
+	if (open == std::string::npos) return false;
+	int depth = 0;
+	size_t close = std::string::npos;
+	for (size_t i = open; i < row.size(); i++) {
+		if (row[i] == '(' || row[i] == '[') depth++;
+		else if (row[i] == ')' || row[i] == ']') { if (--depth == 0) { close = i; break; } }
+	}
+	if (close == std::string::npos) return false;
+	std::string head = row.substr(0, open), rest = trimSp(row.substr(close + 1));
+	for (auto &seg : splitTop(head, '.')) out.path.push_back(trimSp(seg));
+	if (out.path.size() < 2 || out.path.size() > 3) return false;
+	out.fn.name = out.path.back();
+	if (rest.compare(0, 2, "->") == 0) out.fn.returns = trimSp(rest.substr(2));
+	int n = 0;
+	for (auto &a : splitTop(row.substr(open + 1, close - open - 1), ',')) {
+		std::string t = trimSp(a);
+		if (t.empty()) continue;
+		Param p;
+		p.name = "arg" + std::to_string(++n);
+		if (t[0] == '*') { p.variadic = p.optional = true; t = trimSp(t.substr(1)); }
+		else if (!t.empty() && t.back() == '?') { p.optional = true; t.pop_back(); }
+		p.type = t;
+		out.fn.params.push_back(p);
+	}
+	out.fn.sig = row0;
+	return true;
+}
+
+// rows add what the structured lists do not have (the kit writes both; a hand-written ylib.json only rows)
+static void addRows(Module &m, const json &rows) {
+	if (!rows.is_array()) return;
+	for (auto &r : rows) {
+		Row w;
+		if (!r.is_string() || !parseRow(r.get<std::string>(), w)) continue;
+		if (lower(w.path[0]) != lower(m.name)) continue;
+		if (w.path.size() == 2) {
+			if (m.cls(w.path[1])) { // a constructor: the module name, the class name
+				ClassDef *c = nullptr;
+				for (auto &k : m.classes) if (k.name == w.path[1]) c = &k;
+				if (c && !c->hasCtor) { c->hasCtor = true; c->ctor = w.fn; c->ctor.name = c->name; }
+			} else if (!m.function(w.path[1])) m.functions.push_back(w.fn);
+			continue;
+		}
+		ClassDef *c = nullptr;
+		for (auto &k : m.classes) if (k.name == w.path[1]) c = &k;
+		if (!c) { m.classes.push_back(ClassDef{}); c = &m.classes.back(); c->name = w.path[1]; }
+		w.fn.isStatic = w.at;
+		if (w.at) { if (!c->staticFn(w.fn.name)) c->statics.push_back(w.fn); }
+		else if (!c->method(w.fn.name)) c->methods.push_back(w.fn);
+	}
+}
+
 std::unique_ptr<Module> Library::parseModule(const std::string &text, const std::string &source) {
 	json j = json::parse(text, nullptr, false);
-	if (!j.is_object() || !j.contains("module") || !j["module"].is_string()) return nullptr;
+	if (!j.is_object()) return nullptr;
+	// a ylib.json manifest names its module `module` (kit) or only `name` (the index name)
+	std::string modName = j.contains("module") && j["module"].is_string() ? j["module"].get<std::string>() : "";
+	if (modName.empty() && j.contains("name") && j["name"].is_string() && (j.contains("signatures") || j.contains("kind"))) modName = j["name"].get<std::string>();
+	if (modName.empty()) return nullptr;
 	auto m = std::make_unique<Module>();
-	m->name = j["module"].get<std::string>();
+	m->name = modName;
+	m->kind = str(j, "kind");
+	m->version = str(j, "version");
+	m->entry = str(j, "entry");
 	m->doc = str(j, "doc");
+	if (m->doc.empty()) m->doc = str(j, "description");
 	m->source = source;
 	m->functions = parseCallables(j, "functions");
 	if (j.contains("values") && j["values"].is_array())
-		for (auto &v : j["values"]) m->values.push_back({str(v, "name"), str(v, "type"), str(v, "doc")});
+		for (auto &v : j["values"]) m->values.push_back({str(v, "name"), str(v, "type"), str(v, "doc"), false});
 	if (j.contains("enums") && j["enums"].is_array())
 		for (auto &e : j["enums"]) {
 			EnumDef d;
@@ -114,10 +210,14 @@ std::unique_ptr<Module> Library::parseModule(const std::string &text, const std:
 			d.methods = parseCallables(c, "methods");
 			d.statics = parseCallables(c, "statics");
 			if (c.contains("constants") && c["constants"].is_array())
-				for (auto &v : c["constants"]) d.constants.push_back({str(v, "name"), str(v, "type"), str(v, "doc")});
+				for (auto &v : c["constants"]) d.constants.push_back({str(v, "name"), str(v, "type"), str(v, "doc"), false});
+			if (c.contains("properties") && c["properties"].is_array())
+				for (auto &v : c["properties"]) d.properties.push_back({str(v, "name"), str(v, "type"), str(v, "doc"), v.value("readonly", false)});
+			for (auto &st : d.statics) st.isStatic = true;
 			d.fields = fieldsFromDoc(d.doc);
 			m->classes.push_back(std::move(d));
 		}
+	if (j.contains("signatures")) addRows(*m, j["signatures"]);
 	return m;
 }
 
@@ -170,26 +270,85 @@ Library::Library() {
 				else bm.typed = false;
 				methods_[kv.key()].push_back(bm);
 			}
+	if (j.contains("types"))
+		for (auto &t : j["types"]) types_.push_back({str(t, "name"), str(t, "doc"), t.value("generic", false)});
+	if (j.contains("dunders"))
+		for (auto &t : j["dunders"]) dunders_.push_back({str(t, "name"), str(t, "kind"), str(t, "doc")});
+	if (j.contains("directives"))
+		for (auto &t : j["directives"]) directives_.push_back({str(t, "name"), str(t, "doc"), ""});
+	if (j.contains("codes"))
+		for (auto &t : j["codes"]) codes_.push_back({str(t, "code"), str(t, "doc"), str(t, "name")});
+	if (j.contains("keyword_docs") && j["keyword_docs"].is_object())
+		for (auto &kv : j["keyword_docs"].items()) keywordDocs_[kv.key()] = kv.value().get<std::string>();
 	for (auto &m : j["modules"]) {
 		auto mod = parseModule(m.dump(), "builtin");
 		if (mod) builtinMods_[lower(mod->name)] = std::move(mod);
 	}
 }
 
+// how much a description says: a directory's rich <Module>.json beats its thin ylib.json manifest
+static size_t richness(const Module &m) {
+	size_t n = m.functions.size() + m.values.size() + m.enums.size();
+	for (auto &c : m.classes) n += 1 + c.methods.size() + c.statics.size() + c.properties.size();
+	return n;
+}
+
 void Library::scan(const std::vector<std::string> &dirs) {
 	mods_.clear();
+	ymmLibs_.clear();
 	std::error_code ec;
+	std::set<std::string> seenDirs;
+	std::map<std::string, int> owner; // module -> index of the directory that supplied it
+	int di = 0;
 	for (auto &d : dirs) {
+		di++;
 		if (d.empty() || !fs::is_directory(d, ec)) continue;
+		std::string canon = fs::weakly_canonical(d, ec).string();
+		if (!seenDirs.insert(canon).second) continue;
+		// installed libraries written in y--: <name>.ymm and <name>/<name>.ymm, in the `ymm` folder of a library directory
+		fs::path ymmDir = fs::path(d) / "ymm";
+		if (fs::is_directory(ymmDir, ec)) {
+			for (auto it = fs::directory_iterator(ymmDir, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
+				std::string name = it->path().stem().string();
+				if (it->is_regular_file(ec) && it->path().extension() == ".ymm") ymmLibs_.push_back({name, it->path().string()});
+				else if (it->is_directory(ec)) {
+					fs::path inner = it->path() / (it->path().filename().string() + ".ymm");
+					if (fs::exists(inner, ec)) ymmLibs_.push_back({it->path().filename().string(), inner.string()});
+				}
+			}
+		}
 		for (auto it = fs::directory_iterator(d, ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
 			if (it->path().extension() != ".json" || !it->is_regular_file(ec)) continue;
 			std::ifstream f(it->path());
 			std::stringstream ss;
 			ss << f.rdbuf();
 			auto m = parseModule(ss.str(), it->path().string());
-			if (m && !mods_.count(lower(m->name))) mods_[lower(m->name)] = std::move(m);
+			if (!m) continue;
+			std::string key = lower(m->name);
+			auto have = mods_.find(key);
+			if (have == mods_.end()) { owner[key] = di; mods_[key] = std::move(m); }
+			else if (owner[key] == di && richness(*m) > richness(*have->second)) have->second = std::move(m);
 		}
 	}
+	std::sort(ymmLibs_.begin(), ymmLibs_.end(), [](const YmmLibrary &a, const YmmLibrary &b) { return a.name < b.name; });
+	ymmLibs_.erase(std::unique(ymmLibs_.begin(), ymmLibs_.end(), [](const YmmLibrary &a, const YmmLibrary &b) { return a.name == b.name; }), ymmLibs_.end());
+}
+
+const TypeInfo *Library::typeInfo(const std::string &n) const {
+	for (auto &t : types_) if (t.name == n) return &t;
+	return nullptr;
+}
+const DunderInfo *Library::dunder(const std::string &n) const {
+	for (auto &t : dunders_) if (t.name == n) return &t;
+	return nullptr;
+}
+const NamedDoc *Library::directive(const std::string &n) const {
+	for (auto &t : directives_) if (t.name == n) return &t;
+	return nullptr;
+}
+const NamedDoc *Library::code(const std::string &c) const {
+	for (auto &t : codes_) if (t.name == c) return &t;
+	return nullptr;
 }
 
 const Module *Library::find(const std::string &name) const {

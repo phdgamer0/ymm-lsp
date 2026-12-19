@@ -267,13 +267,24 @@ struct Extractor {
 						int s = addSym(SymKind::Variable, id, "for " + t[id].text + " in ...", i);
 						d.syms[s].owner = innermostFn();
 					}
-			} else if (w == "as" && isId(i + 1) && i > 0) {
+			} else if (w == "as" && i > 0) {
 				// catch ... as e
-				bool afterCatch = false;
-				for (int k = i - 1; k >= 0 && k > i - 8; k--)
-					if (t[k].is("catch")) afterCatch = true;
-				if (afterCatch) {
-					int s = addSym(SymKind::Variable, i + 1, "catch ... as " + t[i + 1].text, i);
+				bool afterCatch = false, afterIs = false;
+				for (int k = i - 1; k >= 0 && k > i - 40; k--) {
+					if (t[k].is("{") || t[k].is("}")) break;
+					if (t[k].is("catch")) { afterCatch = true; break; }
+					if (t[k].is("is") || t[k].is("!==") || t[k].is("===")) { afterIs = true; break; }
+				}
+				int nm = i + 1; // `as @n`, `as $n`, `as const n`, `as @const n`
+				while (is(nm, "@") || is(nm, "$") || is(nm, "const")) nm++;
+				if (isId(nm) && (afterCatch || afterIs)) {
+					std::string detail = afterCatch ? "catch ... as " + t[nm].text : "";
+					if (afterIs) {
+						int a = i;
+						while (a > 0 && !(t[a - 1].is("{") || t[a - 1].is("}") || t[a - 1].is("if") || t[a - 1].is("elif") || t[a - 1].is("while") || t[a - 1].is("and"))) a--;
+						detail = textBetween(a, nm + 1);
+					}
+					int s = addSym(SymKind::Variable, nm, detail, i);
 					d.syms[s].owner = innermostFn();
 				}
 			} else if (w == "import") {
@@ -319,8 +330,32 @@ struct Extractor {
 };
 } // namespace
 
+// `#mode=strict`: only a shebang, blanks and comments may come before the pragma
+static bool hasStrictPragma(const std::string &t) {
+	size_t i = 0, n = t.size();
+	if (t.compare(0, 2, "#!") == 0) while (i < n && t[i] != '\n') i++;
+	while (i < n) {
+		char c = t[i];
+		if (c == ' ' || c == '\t' || c == '\r' || c == '\n') i++;
+		else if (c == '~') while (i < n && t[i] != '\n') i++;
+		else if (c == '`') { i++; while (i < n && t[i] != '`') i++; if (i < n) i++; }
+		else if (c == '#' && t.compare(i, 5, "#mode") == 0) {
+			i += 5;
+			while (i < n && (t[i] == ' ' || t[i] == '\t')) i++;
+			if (i < n && t[i] == '=') {
+				i++;
+				while (i < n && (t[i] == ' ' || t[i] == '\t')) i++;
+				return t.compare(i, 6, "strict") == 0 && (i + 6 >= n || !(std::isalnum((unsigned char)t[i + 6]) || t[i + 6] == '_'));
+			}
+			return false;
+		} else return false;
+	}
+	return false;
+}
+
 void Doc::update(const std::string &newText) {
 	text = newText;
+	strict = hasStrictPragma(text);
 	all = tokenize(text);
 	code.clear();
 	for (auto &t : all)
@@ -451,8 +486,42 @@ Target Resolver::member(const Target &base, const std::string &name) const {
 
 // ---- types of expressions ------------------------------------------------------------------------------
 
-static const std::set<std::string> kPrimitive = {"int", "float", "num", "str", "bool", "bigint", "list", "dict", "set", "tuple",
-                                                  "vector", "function", "lambda", "range", "any", "bytes"};
+static const std::set<std::string> kPrimitive = {"int", "float", "num", "str", "string", "bool", "bigint", "list", "dict", "set", "tuple",
+                                                  "vector", "function", "lambda", "range", "any", "bytes", "int8", "int16", "int32", "int64",
+                                                  "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64", "object", "class", "NoType"};
+
+// "function[(int) -> str]" / "function(x: int) -> str" / "lambda(x) -> str": the result type text, "" when there is none
+static std::string functionResult(const std::string &t) {
+	int base = t.rfind("function[", 0) == 0 ? 1 : (t.rfind("function(", 0) == 0 || t.rfind("lambda(", 0) == 0) ? 0 : -1;
+	if (base < 0) return "";
+	int depth = 0;
+	for (size_t k = 0; k + 4 <= t.size(); k++) {
+		char ch = t[k];
+		if (ch == '(' || ch == '[') depth++;
+		else if (ch == ')' || ch == ']') depth--;
+		else if (depth == base && t.compare(k, 4, " -> ") == 0) {
+			std::string r = t.substr(k + 4);
+			if (base == 1 && !r.empty() && r.back() == ']') r.pop_back();
+			return r;
+		}
+	}
+	return "";
+}
+static bool isFunctionType(const std::string &t) { return t.rfind("function(", 0) == 0 || t.rfind("function[", 0) == 0 || t.rfind("lambda(", 0) == 0; }
+
+static std::vector<std::string> topAlternatives(const std::string &t) {
+	std::vector<std::string> out;
+	int depth = 0;
+	std::string cur;
+	for (char ch : t) {
+		if (ch == '[' || ch == '(') depth++;
+		if (ch == ']' || ch == ')') depth--;
+		if (ch == '|' && depth == 0) { out.push_back(cur); cur.clear(); continue; }
+		cur += ch;
+	}
+	out.push_back(cur);
+	return out;
+}
 
 int Resolver::matching(int idx) const {
 	auto &c = doc.code;
@@ -502,6 +571,105 @@ static std::vector<std::string> splitTypes(const std::string &t) {
 		x = a == std::string::npos ? "" : x.substr(a, b - a + 1);
 	}
 	return out;
+}
+
+
+std::string Resolver::typeTextAt(int k, int &end) const {
+	auto &c = doc.code;
+	int n = (int)c.size();
+	end = k;
+	if (k < 0 || k >= n) return "";
+	int line = c[k].line;
+	std::string out;
+	auto group = [&](int open) { // the bracket group at `open`, as text; returns its closing index
+		int m = matching(open);
+		if (m < 0) return -1;
+		std::string g = "[";
+		for (int q = open + 1; q < m; q++) {
+			if (c[q].is(",")) g += ", ";
+			else if (c[q].is("->")) g += " -> ";
+			else if (c[q].is("|")) g += " | ";
+			else g += c[q].text;
+		}
+		out += g + "]";
+		return m;
+	};
+	for (;;) {
+		if (k >= n || c[k].line != line || c[k].kind != Tok::Ident) break;
+		out += c[k].text;
+		end = k++;
+		while (k + 1 < n && c[k].is(".") && c[k + 1].kind == Tok::Ident && c[k].line == line) { out += "." + c[k + 1].text; end = k + 1; k += 2; }
+		if (k < n && c[k].is("(") && c[k - 1].end == c[k].offset) { // `list()[int]`, `object()`, or a default `int(3)`
+			int m = matching(k);
+			if (m < 0) break;
+			end = m;
+			k = m + 1;
+		}
+		if (k < n && c[k].is("[") && c[k - 1].end == c[k].offset) {
+			int m = group(k);
+			if (m < 0) break;
+			end = m;
+			k = m + 1;
+		}
+		if (k < n && c[k].is("?") && c[k].line == line) { end = k++; }
+		if (k < n && c[k].is("|") && c[k].line == line && k + 1 < n && c[k + 1].kind == Tok::Ident) { out += " | "; k++; continue; }
+		break;
+	}
+	return out;
+}
+
+Target Resolver::narrowedAt(const std::string &name, int tokIdx) const {
+	Target none;
+	auto &c = doc.code;
+	int n = (int)c.size();
+	if (tokIdx < 0 || tokIdx >= n) return none;
+	// 1. `... name is T as [@|$|const] x` right at the binding itself
+	{
+		int b = tokIdx - 1;
+		while (b >= 0 && (c[b].is("@") || c[b].is("$") || c[b].is("const"))) b--;
+		if (b >= 0 && c[b].is("as") && c[tokIdx].text == name) {
+			for (int k = b - 1; k >= 0 && k > b - 40 && c[k].line >= c[b].line - 1; k--) {
+				if (c[k].is("{") || c[k].is("}")) break;
+				if (c[k].is("is") && k + 1 < b) {
+					if (c[k + 1].is("not")) return none;
+					int e = k + 1;
+					std::string ty = typeTextAt(k + 1, e);
+					if (e == b - 1 && !ty.empty()) return typeFromText(ty, nullptr);
+					return none;
+				}
+			}
+		}
+	}
+	// 2. inside `if name is T: {` (and-chains), also `elif` and `while`
+	int depth = 0;
+	for (int k = tokIdx - 1; k >= 0; k--) {
+		if (c[k].is("}")) depth++;
+		else if (c[k].is("{")) {
+			if (depth > 0) { depth--; continue; }
+			// the header of this block: back to if / elif / while on the way, within one statement
+			int h = k - 1, lim = std::max(0, k - 60);
+			bool found = false;
+			for (; h >= lim; h--) {
+				if (c[h].is("}") || c[h].is("{")) break;
+				if (c[h].is("if") || c[h].is("elif") || c[h].is("while")) { found = true; break; }
+			}
+			if (!found) continue;
+			bool hasOr = false;
+			for (int q = h + 1; q < k; q++) if (c[q].is("or") || c[q].is("not") || c[q].is("nor") || c[q].is("xor")) hasOr = true;
+			if (hasOr) continue;
+			for (int q = h + 1; q + 1 < k; q++) {
+				if (!(c[q].kind == Tok::Ident && c[q].text == name && c[q + 1].is("is")) || (q > 0 && c[q - 1].is("."))) continue;
+				if (q + 2 < k && c[q + 2].is("not")) continue;
+				int e = q + 2;
+				std::string ty = typeTextAt(q + 2, e);
+				if (!ty.empty()) {
+					Target r = typeFromText(ty, nullptr);
+					if (r.kind != Target::None) return r;
+				}
+			}
+		}
+	}
+	return none;
 }
 
 int Resolver::exprEnd(int start) const {
@@ -555,36 +723,35 @@ Target Resolver::typeFromText(const std::string &text0, const Module *ctx) const
 	Target t;
 	std::string text = trimS(text0);
 	while (!text.empty() && (text.back() == '?')) text.pop_back();
-	if (text.rfind("function(", 0) == 0 || text.rfind("lambda(", 0) == 0) { // a function type; its "->" part may hold a |
+	if (isFunctionType(text)) { // a function type; its "->" part may hold a |
 		t.kind = Target::PrimT;
 		t.name = text;
 		return t;
 	}
 	// A | B | None: the one alternative that is not None
-	if (text.find('|') != std::string::npos && text.find('[') == std::string::npos) {
+	auto altsAll = topAlternatives(text);
+	if (altsAll.size() > 1) {
 		std::vector<std::string> alts;
-		size_t p = 0;
-		while (p <= text.size()) {
-			size_t q = text.find('|', p);
-			std::string a = trimS(text.substr(p, q == std::string::npos ? std::string::npos : q - p));
+		for (auto &x : altsAll) {
+			std::string a = trimS(x);
 			if (!a.empty() && a != "None" && a != "list" && a != "vector") alts.push_back(a);
-			if (q == std::string::npos) break;
-			p = q + 1;
 		}
 		if (alts.size() == 1) return typeFromText(alts[0], ctx);
 		if (alts.empty()) return t;
-		// several: keep the first class among them (the documented object type), else unknown
+		// several: keep the first class among them (the documented object type), else the union itself as a plain type
 		for (auto &a : alts) {
 			Target x = typeFromText(a, ctx);
 			if (x.kind == Target::ObjectT) return x;
 		}
+		t.kind = Target::PrimT;
+		t.name = text;
 		return t;
 	}
 	if (text.empty() || text == "None" || text == "any") return t;
 	std::string base = text.substr(0, text.find('['));
 	if (kPrimitive.count(base)) {
 		t.kind = Target::PrimT;
-		t.name = text;
+		t.name = base == "string" ? "str" + text.substr(6) : text;
 		return t;
 	}
 	auto obj = [&](const Module *m, const ClassDef *c) {
@@ -635,15 +802,9 @@ Target Resolver::callOf(const Target &callee, int depth, int argc) const {
 		std::string r = methodResult(*pick, callee.recv);
 		return r.empty() ? none : typeFromText(r, nullptr);
 	}
-	if (callee.kind == Target::PrimT && (callee.name.rfind("function(", 0) == 0)) {
-		int depthB = 0;
-		for (size_t k = 0; k + 1 < callee.name.size(); k++) {
-			char ch = callee.name[k];
-			if (ch == '(' || ch == '[') depthB++;
-			else if (ch == ')' || ch == ']') depthB--;
-			else if (depthB == 0 && callee.name.compare(k, 4, " -> ") == 0) return typeFromText(callee.name.substr(k + 4), nullptr);
-		}
-		return none;
+	if (callee.kind == Target::PrimT && isFunctionType(callee.name)) {
+		std::string r = functionResult(callee.name);
+		return r.empty() ? none : typeFromText(r, nullptr);
 	}
 	if (callee.kind == Target::ClassRef) {
 		Target obj;
@@ -664,20 +825,18 @@ Target Resolver::callOf(const Target &callee, int depth, int argc) const {
 		auto &s = doc.syms[callee.localSym];
 		if ((s.kind != SymKind::Function && s.kind != SymKind::Method) || s.bodyOpen < 0 || s.bodyClose < 0) return none;
 		if (exact_) { // only a declared "-> Type"
-			for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 8; i--)
+			for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 40; i--)
 				if (doc.code[i].is("->")) {
-					std::string ty;
-					for (int k = i + 1; k < s.bodyOpen && (doc.code[k].kind == Tok::Ident || doc.code[k].is(".")); k++) ty += doc.code[k].text;
-					return typeFromText(ty, nullptr);
+					int e = i + 1;
+					return typeFromText(typeTextAt(i + 1, e), nullptr);
 				}
 			return none;
 		}
 		// a declared return type "): Type: {" or the first `return expr` of the body
-		for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 6; i--)
+		for (int i = s.bodyOpen - 1; i > 0 && i > s.bodyOpen - 40; i--)
 			if (doc.code[i].is("->") && i + 1 < s.bodyOpen) {
-				std::string ty; // -> Type, -> Module.Type, -> bool(false)
-				for (int k = i + 1; k < s.bodyOpen && (doc.code[k].kind == Tok::Ident || doc.code[k].is(".")); k++) ty += doc.code[k].text;
-				return typeFromText(ty, nullptr);
+				int e = i + 1; // -> Type, -> Module.Type, -> list[int], -> A | B, -> bool(false)
+				return typeFromText(typeTextAt(i + 1, e), nullptr);
 			}
 		for (int i = s.bodyOpen + 1; i < s.bodyClose; i++)
 			if (doc.code[i].is("return") && i + 1 < s.bodyClose && doc.code[i + 1].line == doc.code[i].line) {
@@ -704,9 +863,19 @@ Target Resolver::exprType(int start, int end, int depth) const {
 		bool fl = !radix && (t.text.find('.') != std::string::npos || t.text.find('e') != std::string::npos || t.text.find('E') != std::string::npos ||
 		                     t.text.back() == 'f' || t.text.back() == 'F');
 		cur.name = fl ? "float" : "int";
+		{ // fixed-width suffix: 255u8, -3i16, 1.5f32, 0xFFu8
+			const std::string &x = t.text;
+			size_t sp = x.find_last_of("iuf");
+			if (sp != std::string::npos && sp > 0 && sp + 1 < x.size() && std::all_of(x.begin() + sp + 1, x.end(), [](char ch) { return std::isdigit((unsigned char)ch); })) {
+				std::string bits = x.substr(sp + 1);
+				if (x[sp] == 'f' && (bits == "32" || bits == "64") && !radix) cur.name = bits == "32" ? "float32" : "float";
+				else if (x[sp] != 'f' && (bits == "8" || bits == "16" || bits == "32" || bits == "64") && (radix || x.find_first_of(".eE") == std::string::npos))
+					cur.name = std::string(x[sp] == 'u' ? "uint" : "int") + bits;
+			}
+		}
 		i++;
 	} else if (t.kind == Tok::String || t.kind == Tok::FString) {
-		cur.kind = Target::PrimT; cur.name = "str"; i++;
+		cur.kind = Target::PrimT; cur.name = (t.kind == Tok::String && t.text[0] == 'b') ? "bytes" : "str"; i++;
 	} else if (t.is("true") || t.is("false")) {
 		cur.kind = Target::PrimT; cur.name = "bool"; i++;
 	} else if (t.is("None")) {
@@ -997,11 +1166,8 @@ Target Resolver::certainVarType(const std::string &name, int useIdx, int depth) 
 			while (p >= 0 && (c[p].is("const") || c[p].is("private") || c[p].is("public") || c[p].is("protected") || c[p].is("cached"))) p--;
 			bool isLet = p >= 0 && c[p].is("let");
 			if (isLet && c[k + 1].is(":")) { // let x: Type: the language keeps it
-				std::string ty;
 				int q = k + 2;
-				while (q < (int)c.size() && c[q].line == c[k].line && (c[q].kind == Tok::Ident || c[q].is(".") || c[q].is("|"))) ty += c[q++].text;
-				if (q < (int)c.size() && c[q].is("(") && matching(q) > 0) q = matching(q) + 1;
-				if (q < (int)c.size() && c[q].is("[")) { int m = matching(q); for (; m > 0 && q <= m; q++) ty += c[q].is(",") ? ", " : c[q].text; }
+				std::string ty = typeTextAt(q, q);
 				return typeFromText(ty, nullptr);
 			}
 			if (p >= 0 && c[p].is("for") && c[k + 1].is("in")) { declared = true; agreed = elemType(exprType(k + 2, -1, depth + 1)); if (agreed.kind == Target::None) return none; continue; }
@@ -1056,6 +1222,11 @@ std::string Resolver::returnType(int sym) const {
 }
 
 std::string Resolver::bodyReturnType(int open, int close) const {
+	// a function whose result depends on a call of itself (a recursive lambda) would never finish: the depth restarts at every
+	// `return`, so count the nesting here
+	static thread_local int nesting = 0;
+	struct Guard { Guard() { nesting++; } ~Guard() { nesting--; } } guard;
+	if (nesting > 3) return "NoType";
 	auto &c = doc.code;
 	std::vector<std::string> types;
 	bool value = false;
@@ -1123,11 +1294,9 @@ Target Resolver::fieldType(int cls, const std::string &name, int depth) const {
 		bool isLet = p >= 0 && c[p].is("let");
 		bool walrus = c[e].is(":=");
 		if (c[e].is(":") && !walrus) { // let self.x: Type = ...
-			std::string ty;
 			int q = e + 1;
-			while (q < (int)c.size() && c[q].line == c[e].line && (c[q].kind == Tok::Ident || c[q].is("."))) ty += c[q++].text;
-			if (q < (int)c.size() && c[q].is("(") && matching(q) > 0) q = matching(q) + 1;
-			if (q < (int)c.size() && c[q].is("[")) { int m = matching(q); for (; m > 0 && q <= m; q++) ty += c[q].is(",") ? ", " : c[q].text; }
+			std::string ty = typeTextAt(q, q);
+			q++;
 			Target r = typeFromText(ty, nullptr);
 			if (r.kind != Target::None) return r;
 			if (q < (int)c.size() && c[q].is("=")) { e = q; }
@@ -1154,6 +1323,7 @@ Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) 
 	Target none;
 	if (depth > 6) return none;
 	auto &c = doc.code;
+	if (Target nt = narrowedAt(name, tokIdx); nt.kind != Target::None) return nt;
 	// walk back to the closest declaration or assignment of name
 	for (int i = std::min(tokIdx, (int)c.size() - 1); i >= 0; i--) {
 		auto &tk = c[i];
@@ -1161,6 +1331,12 @@ Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) 
 		if (i > 0 && c[i - 1].is(".")) continue;
 		int e = i + 1;
 		if (e >= (int)c.size()) continue;
+		{ // `x is T as name`: the binding has the tested type
+			int ab = i - 1;
+			while (ab >= 0 && (c[ab].is("@") || c[ab].is("$") || c[ab].is("const"))) ab--;
+			if (ab >= 0 && c[ab].is("as") && !c[ab].is("catch"))
+				if (Target nt = narrowedAt(name, i); nt.kind != Target::None) return nt;
+		}
 		// modifiers before the name: let const x, let private const x, (@x: T, @const y: T, $z)
 		int b = i - 1;
 		while (b >= 0 && (c[b].is("@") || c[b].is("$") || c[b].is("const") || c[b].is("private") || c[b].is("public") ||
@@ -1169,15 +1345,9 @@ Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) 
 		bool isLet = b >= 0 && c[b].is("let");
 		// let name: Type = ...   (and parameters `name: Type`, `name: Type(default)`)
 		if (c[e].is(":") && (isLet || (b >= 0 && (c[b].is("(") || c[b].is(","))))) {
-			std::string ty;
 			int k = e + 1;
-			// Type, Module.Type, list[T]; a "(" after the type holds the default value
-			while (k < (int)c.size() && c[k].line == c[e].line && (c[k].kind == Tok::Ident || c[k].is(".") || c[k].is("|"))) ty += c[k++].text;
-			if (k < (int)c.size() && c[k].is("(") && matching(k) > 0) k = matching(k) + 1; // list()[int]: the default goes first
-			if (k < (int)c.size() && c[k].is("[")) {
-				int m = matching(k);
-				for (; m > 0 && k <= m; k++) ty += c[k].is(",") ? ", " : c[k].text;
-			}
+			std::string ty = typeTextAt(k, k);
+			k++;
 			while (k < (int)c.size() && c[k].is("?")) k++;
 			Target r = typeFromText(ty, nullptr);
 			if (r.kind != Target::None) return r;
@@ -1288,7 +1458,9 @@ Target Resolver::resolve(const std::vector<std::string> &chain, int tokIdx, int 
 			} else if (const BuiltinFn *b = lib.builtinFn(a)) {
 				cur.kind = Target::BuiltinFnT; cur.builtin = b; cur.name = a; cur.text = b->sig; cur.doc = b->doc;
 			} else if (std::find(lib.keywords().begin(), lib.keywords().end(), a) != lib.keywords().end()) {
-				cur.kind = Target::KeywordT; cur.name = a; cur.text = a;
+				cur.kind = Target::KeywordT; cur.name = a; cur.text = a; cur.doc = lib.keywordDoc(a);
+			} else if (const TypeInfo *ti = lib.typeInfo(a)) {
+				cur.kind = Target::KeywordT; cur.name = a; cur.text = "type " + a; cur.doc = ti->doc;
 			}
 		}
 	}
@@ -1387,6 +1559,8 @@ std::string Resolver::valueKind(const std::string &type) {
 	std::string b = type.substr(0, type.find('['));
 	if (b == "string") b = "str";
 	if (b == "bool") b = "int";
+	static const std::set<std::string> fixed = {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte", "float32", "float64"};
+	if (fixed.count(b)) b = "fixed"; // wrapping_add, checked_add, ...: one table for every fixed-width type
 	return b;
 }
 

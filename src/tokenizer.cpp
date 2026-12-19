@@ -43,9 +43,9 @@ std::vector<Token> tokenize(const std::string &s) {
 			advanceTo(e == std::string::npos ? n : e + 1);
 			i = e == std::string::npos ? n : e + 1;
 			push(Tok::Comment, from, i, l0, c0);
-		} else if (c == '"' || c == '\'' || ((c == 'f' || c == 'F') && i + 1 < n && (s[i + 1] == '"' || s[i + 1] == '\''))) {
+		} else if (c == '"' || c == '\'' || ((c == 'f' || c == 'F' || c == 'b') && i + 1 < n && (s[i + 1] == '"' || s[i + 1] == '\''))) {
 			bool isF = c == 'f' || c == 'F';
-			if (isF) i++;
+			if (isF || c == 'b') i++; // b"..." is a bytes literal: a plain string token that keeps its prefix
 			char q = s[i++];
 			int depth = 0;
 			while (i < n && !(s[i] == q && depth == 0)) {

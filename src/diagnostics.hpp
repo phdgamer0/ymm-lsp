@@ -20,7 +20,7 @@ std::vector<Diag> parseDiagnostics(const std::string &output);
 // are symlinked there so relative imports work, and nothing lands in the user's tree.
 // `baseName` is the file name shown in messages. Returns false if the compiler could not be run.
 bool compileBuffer(const std::string &compiler, const std::string &docDir, const std::string &baseName, const std::string &text,
-	std::string &output);
+	std::string &output, const std::vector<std::string> &flags = {});
 
 // `ymm explain CODE` output ("" if unavailable). Cached.
 std::string explainCode(const std::string &compiler, const std::string &code);

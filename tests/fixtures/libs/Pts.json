@@ -1,0 +1,6 @@
+{"module": "Pts", "doc": "points", "functions": [{"name": "swap_pts", "params": [{"name": "a", "type": "Pt", "optional": false, "ref": true}, {"name": "b", "type": "Pt", "optional": false, "ref": true}], "returns": "None", "doc": "swap", "static": false, "sig": "@Pts.swap_pts(Pt, Pt) -> None"}],
+ "values": [], "enums": [],
+ "classes": [{"name": "Pt", "doc": "a point", "parent": null, "constructor": {"name": "Pt", "params": [{"name": "x", "type": "float", "optional": true}], "returns": "Pt", "doc": "", "sig": "@Pts.Pt(float?) -> Pt"},
+   "methods": [{"name": "norm", "params": [], "returns": "float", "doc": "length", "static": false, "sig": "Pts.Pt.norm() -> float"}],
+   "statics": [{"name": "origin", "params": [], "returns": "Pt", "doc": "", "static": true, "sig": "@Pts.Pt.origin() -> Pt"}], "constants": [],
+   "properties": [{"name": "x", "type": "float", "doc": "x coordinate", "readonly": false}, {"name": "id", "type": "int", "doc": "", "readonly": true}]}]}

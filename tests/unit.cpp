@@ -4,6 +4,7 @@
 #include "library.hpp"
 #include "server.hpp"
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 
 static int failures = 0;
@@ -121,8 +122,74 @@ static void analysisTests() {
 	CHECK(s.documentSymbols(d).size() == 2);
 }
 
+
+static void newSyntaxTests() {
+	// bytes literal is one string token; fixed-width suffixes stay in the number
+	auto t = tokenize("let b = b\"ab\" let n = 255u8 let f = 1.5f32 let s = a << 2");
+	int strings = 0, numbers = 0;
+	for (auto &k : t) { strings += k.kind == Tok::String; numbers += k.kind == Tok::Number; }
+	CHECK(strings == 1 && numbers == 3);
+	CHECK(tokenize("x === y !== z && w ^^ !!v ... ..")[1].text == "===");
+
+	// a manifest of rows (ylib.json), a rich description with properties and ref parameters
+	auto m = Library::parseModule(R"({"name":"kittest","module":"KitTest","kind":"cpp","entry":"liby-kittest.so",
+		"signatures":["@KitTest.Add(int, int) -> int","@KitTest.Scale(float, float?) -> float","@KitTest.Combine(int, *Opt | list | int) -> int",
+		"@KitTest.Buffer(int) -> Buffer","KitTest.Buffer.size() -> int","@KitTest.Pt.at(int) -> Pt"],
+		"classes":[{"name":"Buffer"},{"name":"Pt","properties":[{"name":"x","type":"float","readonly":true}]}]})", "t");
+	CHECK(m && m->kind == "cpp" && m->entry == "liby-kittest.so");
+	CHECK(m && m->function("Add") && m->function("Add")->params.size() == 2 && m->function("Add")->returns == "int");
+	CHECK(m && m->function("Scale")->params[1].optional);
+	CHECK(m && m->function("Combine")->params[1].variadic && m->function("Combine")->params[1].type == "Opt | list | int");
+	CHECK(m && m->cls("Buffer") && m->cls("Buffer")->hasCtor && m->cls("Buffer")->method("size"));
+	CHECK(m && m->cls("Pt")->staticFn("at") && m->cls("Pt")->staticFn("at")->isStatic);
+	CHECK(m && m->cls("Pt")->properties.size() == 1 && m->cls("Pt")->properties[0].readonly && m->cls("Pt")->properties[0].type == "float");
+	auto r = Library::parseModule(R"({"module":"M","functions":[{"name":"f","params":[{"name":"out","type":"int","optional":false,"ref":true}],"returns":"None","sig":"@M.f(int) -> None"}]})", "t");
+	CHECK(r && r->function("f")->params[0].ref && r->function("f")->label() == "f(@out: int) -> None");
+	CHECK(!Library::parseModule(R"({"name":"Json","description":"x"})", "t")); // no signatures, no kind: not a module description
+
+	// the language tables from data/builtins.json
+	Library lib;
+	CHECK(lib.typeInfo("int8") && lib.typeInfo("uint64") && lib.typeInfo("byte") && lib.typeInfo("float32") && lib.typeInfo("bytes") && lib.typeInfo("object"));
+	CHECK(lib.dunder("__ordered_var_pairs__") && lib.dunder("__ordered_var_pairs__")->kind == "reflection" && lib.dunder("__plus__")->kind == "hook");
+	CHECK(lib.directive("engrave") && lib.directive("ifdef") && lib.directive("import"));
+	CHECK(lib.code("S0041") && lib.code("W0046") && lib.code("E0013"));
+	CHECK(std::find(lib.keywords().begin(), lib.keywords().end(), "skip") != lib.keywords().end());
+
+	// strict pragma, type text, narrowing, `as` bindings
+	Doc d;
+	d.update("~ note\n#mode=strict\ndefine function main() -> None: {\n}\n");
+	CHECK(d.strict);
+	d.update("define function main(): {\n   println(1)\n}\n");
+	CHECK(!d.strict);
+	d.update("define function f(a: dict[str, list[int]] | None, g: function[(int) -> int], h: list()[int]): {\n}\n");
+	Resolver res(lib, d);
+	int e = 0;
+	int ta = -1, tg = -1, th = -1;
+	for (int i = 0; i < (int)d.code.size(); i++) {
+		if (d.code[i].is("a") && ta < 0) ta = i;
+		if (d.code[i].is("g") && tg < 0) tg = i;
+		if (d.code[i].is("h") && th < 0) th = i;
+	}
+	CHECK(res.typeTextAt(ta + 2, e) == "dict[str, list[int]] | None");
+	CHECK(res.typeTextAt(tg + 2, e) == "function[(int) -> int]");
+	CHECK(res.typeTextAt(th + 2, e) == "list[int]");
+	CHECK(res.typeFromText("int | str", nullptr).name == "int | str");
+	CHECK(res.typeFromText("uint8", nullptr).name == "uint8");
+	d.update("define class A: {\n   #public:\n      define function go(): { }\n   #protected:\n   #private:\n}\n"
+	         "define function f(v: int | A): {\n   if v is A as q: {\n      q.go()\n   }\n   if v is int: {\n      v\n   }\n}\n");
+	bool binding = false;
+	for (auto &y : d.syms) binding |= y.kind == SymKind::Variable && y.name == "q";
+	CHECK(binding);
+	Resolver r2(lib, d);
+	int qi = -1;
+	for (int i = 0; i < (int)d.code.size(); i++) if (d.code[i].is("q") && d.code[i].line == 8) qi = i;
+	Target tq = r2.resolve({"q"}, qi);
+	CHECK(tq.kind == Target::ObjectT && tq.name == "A");
+}
+
 int main() {
 	tokenizerTests();
+	newSyntaxTests();
 	diagTests();
 	libraryTests();
 	analysisTests();

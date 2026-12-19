@@ -38,6 +38,7 @@ struct Import {
 struct Doc {
 	std::string uri, path, text;
 	int version = 0;
+	bool strict = false; // `#mode=strict` at the top of the file
 	std::vector<Token> all;  // with comments
 	std::vector<Token> code; // without comments
 	std::vector<Sym> syms;
@@ -106,6 +107,11 @@ public:
 	Target typeFromText(const std::string &text, const Module *ctx) const;
 	// Short name of a type for display ("Window", "list[int]"); empty when unknown
 	std::string typeName(const Target &t) const;
+	// The type written at token k (`int`, `Module.Cls`, `list[int]`, `A | B | None`, `function[(int) -> int]`, `list()[int]`) as
+	// normalised text; `end` gets the index of its last token. A default `(3)` after a type is skipped, not part of the text.
+	std::string typeTextAt(int k, int &end) const;
+	// Type a variable has inside an `if x is T:` block (no `as`) or as the name bound by `... is T as name`; None when not narrowed
+	Target narrowedAt(const std::string &name, int tokIdx) const;
 	// Last token index of the expression starting at start; first token of the postfix expression ending at idx
 	int exprEnd(int start) const;
 	int exprStartBefore(int idx) const;

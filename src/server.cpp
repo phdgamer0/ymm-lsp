@@ -10,6 +10,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifndef YMM_LSP_VERSION
+#define YMM_LSP_VERSION "0.2.0"
+#endif
+
 namespace ymm {
 namespace fs = std::filesystem;
 
@@ -121,6 +125,11 @@ void Server::applySettings(const json &s) {
 		settings_.libraryPaths.clear();
 		for (auto &x : *p) if (x.is_string()) settings_.libraryPaths.push_back(x.get<std::string>());
 	}
+	if (auto *p = setting(s, "ymm.defines"); p && p->is_array()) {
+		settings_.defines.clear();
+		for (auto &x : *p) if (x.is_string()) settings_.defines.push_back(x.get<std::string>());
+	}
+	if (auto *p = setting(s, "ymm.release"); p && p->is_boolean()) settings_.release = p->get<bool>();
 	if (auto *p = setting(s, "ymm.diagnostics.onType"); p && p->is_boolean()) settings_.onType = p->get<bool>();
 	compiler_ = findCompiler(settings_.path);
 	scanLibraries();
@@ -135,7 +144,13 @@ void Server::scanLibraries() {
 		std::string d;
 		while (std::getline(ss, d, ':')) dirs.push_back(d);
 	}
-	for (auto &f : folders_)
+	// the places `import` and the strict checker look: ./, build/ (relative to the program), then the workspace's own lib and docs
+	std::set<std::string> roots(folders_.begin(), folders_.end());
+	for (auto &p : docs_) {
+		std::string path = uriToPath(p.first);
+		if (!path.empty()) roots.insert(fs::path(path).parent_path().string());
+	}
+	for (auto &f : roots)
 		for (const char *sub : {"", "build", "lib", "docs"}) dirs.push_back(sub[0] ? f + "/" + sub : f);
 	if (const char *home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.yenv/lib");
 	lib_.scan(dirs);
@@ -166,8 +181,9 @@ json Server::toLspDiag(const Doc &d, const Diag &g) const {
 // base of a type text: "list[int]" -> "list", "function(x) -> int" -> "function", "Raylib.Window" -> "Window"
 static std::string typeBase(std::string t) {
 	while (!t.empty() && (t.back() == '?' || t.back() == ' ')) t.pop_back();
-	size_t a = t.find_first_not_of(' ');
+	size_t a = t.find_first_not_of(" @$");
 	t = a == std::string::npos ? "" : t.substr(a);
+	if (t.compare(0, 6, "const ") == 0) t = t.substr(6);
 	size_t cut = t.find_first_of("[(");
 	if (cut != std::string::npos) t = t.substr(0, cut);
 	size_t dot = t.rfind('.');
@@ -211,10 +227,12 @@ static bool accepts(const Library &lib, const Resolver &r, const Doc &d, const T
 		return true;
 	if (argNames.empty()) return true;
 	const std::string &a = argNames[0];
-	if (a == "None" || a == "range" || a == "any" || a == "NoType") return true;
+	if (a == "None" || a == "range" || a == "any" || a == "NoType" || a == "object" || a == "class") return true;
 	(void)r;
 	// a library enum is an int with a name: ints go both ways (the library checks the value)
 	auto isEnum = [&](const std::string &n) {
+		int lc = d.findClass(n);
+		if (lc >= 0 && d.syms[lc].isEnum) return true;
 		for (auto *m : lib.modules())
 			if (m->enumDef(n)) return true;
 		return false;
@@ -225,14 +243,31 @@ static bool accepts(const Library &lib, const Resolver &r, const Doc &d, const T
 		for (auto &n : argNames)
 			if (n == b) return true;
 		if ((a == "int" && isEnum(b)) || (isEnum(a) && (b == "int" || b == "float" || b == "num"))) return true;
-		bool numA = a == "int" || a == "bool" || a == "float" || a == "bigint", numB = b == "int" || b == "float" || b == "num" || b == "bigint" || b == "bool";
-		if (numA && numB && !(a == "float" && (b == "int" || b == "bigint" || b == "bool"))) return true; // a bool is a number; a float is not an int
+		static const std::set<std::string> fixedInts = {"int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "byte"};
+		auto isInt = [&](const std::string &n) { return n == "int" || n == "bool" || n == "bigint" || fixedInts.count(n) > 0; };
+		auto isFloat = [](const std::string &n) { return n == "float" || n == "float32" || n == "float64"; };
+		bool numA = isInt(a) || isFloat(a), numB = isInt(b) || isFloat(b) || b == "num";
+		if (numA && numB) return true; // a bool is a number, a fixed-width int is an int; a whole float (2.0) is taken by an int parameter, a fractional one raises at run time
+	}
+	return false;
+}
+
+// is the token inside the braces of a `try: {...}`? A call there is often a deliberate mistake the program catches
+static bool inTryBlock(const Doc &d, int idx) {
+	int depth = 0;
+	for (int k = idx - 1; k >= 1; k--) {
+		if (d.code[k].is("}")) depth++;
+		else if (d.code[k].is("{")) {
+			if (depth > 0) { depth--; continue; }
+			if (d.code[k - 1].is(":") && k >= 2 && d.code[k - 2].is("try")) return true;
+		}
 	}
 	return false;
 }
 
 json Server::typeDiagnostics(const Doc &d) {
 	json out = json::array();
+	if (d.strict) return out; // the strict checker types every call itself (S0017, S0019, S0027): ymm -c reports it
 	Resolver r(lib_, d);
 	auto &c = d.code;
 	int n = (int)c.size();
@@ -244,6 +279,7 @@ json Server::typeDiagnostics(const Doc &d) {
 		Target t = r.calleeAt(i - 1);
 		if (t.kind != Target::FunctionT && t.kind != Target::ClassRef && t.kind != Target::LocalSymT) continue; // built-ins: no types
 		if (c[i - 1].is("super")) continue; // super(): the parent, not a constructor call
+		if (inTryBlock(d, i)) continue;
 		if (t.mod && t.mod->source == "builtin") continue; // hand-written signatures of the language's own modules
 		r.setExact(true);
 		auto args = r.splitArgs(i, m);
@@ -299,6 +335,7 @@ json Server::typeDiagnostics(const Doc &d) {
 			for (size_t k = 0; k < args.size() && !ps.empty(); k++) {
 				auto &p = ps[std::min(k, ps.size() - 1)];
 				if (k >= ps.size() && !p.variadic) break;
+				if (p.ref) continue; // `@x`: the library assigns through it; the argument's type is the variable's own
 				if (accepts(lib_, r, d, argTypes[k], p.type)) continue;
 				std::string got = argTypes[k].kind == Target::PrimT ? argTypes[k].name : r.typeName(argTypes[k]);
 				iss.push_back({args[k].first, args[k].second, "argument " + std::to_string(k + 1) + " (" + p.name + ") of " + fname + " must be " + p.type + ", not " + got});
@@ -333,7 +370,10 @@ void Server::publishDiagnostics(Doc &d) {
 	std::string path = uriToPath(d.uri), out;
 	std::string dir = path.empty() ? "" : fs::path(path).parent_path().string();
 	std::string base = path.empty() ? "buffer.ymm" : fs::path(path).filename().string();
-	if (!compileBuffer(compiler_, dir, base, d.text, out)) return;
+	std::vector<std::string> flags;
+	for (auto &df : settings_.defines) { flags.push_back("-D"); flags.push_back(df); }
+	if (settings_.release) flags.push_back("--release");
+	if (!compileBuffer(compiler_, dir, base, d.text, out, flags)) return;
 	auto diags = parseDiagnostics(out);
 	json arr = typed;
 	for (auto &g : diags) {
@@ -358,6 +398,89 @@ std::chrono::steady_clock::time_point Server::runDue() {
 	auto next = std::chrono::steady_clock::time_point::max();
 	for (auto &p : due_) next = std::min(next, p.second);
 	return next;
+}
+
+// ---- imports of .ymm files -----------------------------------------------------------------------------
+
+std::string Server::resolveImportFile(const Doc &d, const std::string &rel) const {
+	std::error_code ec;
+	std::vector<fs::path> tries;
+	if (!rel.empty() && rel[0] == '/') tries.push_back(rel);
+	else {
+		if (!d.path.empty()) tries.push_back(fs::path(d.path).parent_path() / rel);
+		for (auto &f : folders_) tries.push_back(fs::path(f) / rel);
+		// installed libraries: ~/.yenv/lib/ymm/<name>.ymm and ~/.yenv/lib/ymm/<name>/<name>.ymm
+		fs::path stem = fs::path(rel).stem();
+		for (auto &l : lib_.ymmLibraries())
+			if (l.name == stem.string() || fs::path(l.path).filename() == fs::path(rel).filename()) tries.push_back(l.path);
+		if (const char *home = std::getenv("HOME")) {
+			tries.push_back(fs::path(home) / ".yenv/lib/ymm" / rel);
+			tries.push_back(fs::path(home) / ".yenv/lib/ymm" / stem / rel);
+		}
+	}
+	for (auto &t : tries)
+		if (fs::is_regular_file(t, ec)) return fs::weakly_canonical(t, ec).string();
+	return "";
+}
+
+const Doc *Server::loadFile(const std::string &path) {
+	for (auto &p : docs_)
+		if (uriToPath(p.first) == path) return p.second.get();
+	std::error_code ec;
+	auto mt = (long long)fs::last_write_time(path, ec).time_since_epoch().count();
+	auto &c = fileCache_[path];
+	if (!c.doc || c.mtime != mt) {
+		std::ifstream f(path, std::ios::binary);
+		if (!f) return nullptr;
+		std::stringstream ss;
+		ss << f.rdbuf();
+		c.doc = std::make_shared<Doc>();
+		c.doc->uri = pathToUri(path);
+		c.doc->path = path;
+		c.doc->update(ss.str());
+		c.mtime = mt;
+	}
+	return c.doc.get();
+}
+
+// The cursor stands where a type is written: after `x:` in a `let` or a parameter list, after `->`, after `is`, and inside
+// the brackets and unions of such a type. `prev` is the code token before the word being typed.
+bool Server::isTypeContext(const Doc &d, int prev) const {
+	auto &c = d.code;
+	if (prev < 0) return false;
+	int line = c[prev].line, depth = 0;
+	for (int k = prev; k >= 0 && k > prev - 60; k--) {
+		auto &t = c[k];
+		if (t.line != line && depth == 0) return false;
+		if (t.is("]") || t.is(")")) { depth++; continue; }
+		if (t.is("[") || t.is("(")) {
+			if (depth > 0) { depth--; continue; }
+			if (t.is("[")) continue; // inside list[...]: the type goes on to the left
+			return false;
+		}
+		if (t.is("->") || t.is("is")) return true;
+		if (t.is(":")) {
+			if (k < 1 || c[k - 1].kind != Tok::Ident) return false;
+			int b = k - 2;
+			while (b >= 0 && (c[b].is("@") || c[b].is("$") || c[b].is("const") || c[b].is("private") || c[b].is("public") || c[b].is("protected") || c[b].is("cached"))) b--;
+			if (b >= 0 && c[b].is("let")) return true;
+			if (b >= 2 && c[b].is(".") && c[b - 1].is("self") && c[b - 2].is("let")) return true; // let self.x: T
+			if (b >= 0 && (c[b].is("(") || c[b].is(","))) { // a parameter of define function / lambda?
+				int dp = 0;
+				for (int q = b; q >= 0 && q > b - 120; q--) {
+					if (c[q].is(")") || c[q].is("]")) dp++;
+					else if (c[q].is("(") || c[q].is("[")) {
+						if (dp == 0) return q >= 1 && (c[q - 1].is("function") || (q >= 2 && c[q - 2].is("function")));
+						dp--;
+					}
+				}
+			}
+			return false;
+		}
+		if (t.kind == Tok::Ident || t.is(".") || t.is("|") || t.is(",") || t.is("...") || t.is("?") || t.is("->")) continue;
+		return false;
+	}
+	return false;
 }
 
 // ---- completion --------------------------------------------------------------------------------------
@@ -406,8 +529,14 @@ static json callItem(const std::string &label, int kind, const std::string &deta
 }
 static Callable noParams;
 
-static void addMembers(json &out, const Target &t, const Doc &d, const Resolver *r = nullptr) {
+static void addMembers(json &out, const Target &t, const Doc &d, const Resolver *r = nullptr, const Library *lib = nullptr) {
 	auto add = [&](json j) { out.push_back(std::move(j)); };
+	// reflection members every class and object has: __var_names__, __mro__, ...
+	auto reflection = [&]() {
+		if (!lib) return;
+		for (auto &u : lib->dunders())
+			if (u.kind == "reflection") add(item(u.name, KField, "reflection", u.doc));
+	};
 	switch (t.kind) {
 	case Target::ModuleT:
 		for (auto &f : t.mod->functions) add(callItem(f.name, KFunction, f.label(), f.doc, f));
@@ -419,6 +548,7 @@ static void addMembers(json &out, const Target &t, const Doc &d, const Resolver 
 		if (t.cls) {
 			for (auto &f : t.cls->statics) add(callItem(f.name, KFunction, f.label(), f.doc, f));
 			for (auto &v : t.cls->constants) add(item(v.name, KConstant, v.type, v.doc));
+			reflection();
 		} else if (t.localClass >= 0) {
 			for (auto &s : d.syms)
 				if (s.owner == t.localClass && s.kind != SymKind::Param)
@@ -457,8 +587,11 @@ static void addMembers(json &out, const Target &t, const Doc &d, const Resolver 
 					if (seen.insert(f.name).second) add(callItem(f.name, KFunction, f.label(), f.doc, f));
 				for (auto &v : c->constants)
 					if (seen.insert(v.name).second) add(item(v.name, KConstant, v.type, v.doc));
+				for (auto &v : c->properties) // fields of the object, with their types
+					if (seen.insert(v.name).second) add(item(v.name, KField, v.type + (v.readonly ? " (read only)" : ""), v.doc));
 				c = (c->parent.empty() || !t.mod) ? nullptr : t.mod->cls(c->parent);
 			}
+			reflection();
 		} else if (t.localClass >= 0) {
 			int cls = t.localClass;
 			std::set<std::string> seen;
@@ -469,6 +602,7 @@ static void addMembers(json &out, const Target &t, const Doc &d, const Resolver 
 						                              : item(s.name, s.kind == SymKind::EnumMember ? KEnumMember : KField, s.detail));
 				cls = d.findClass(d.syms[cls].parent);
 			}
+			reflection();
 		}
 		break;
 	default: break;
@@ -482,13 +616,91 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 	if (at >= 0 && off > d.all[at].offset) {
 		auto &tk = d.all[at];
 		if (tk.kind == Tok::Comment && (tk.text[0] == '~' || off < tk.end)) return out;
-		if ((tk.kind == Tok::String || tk.kind == Tok::FString) && off < tk.end) return out;
+		if (tk.kind == Tok::String && off < tk.end) { // import "file.ymm": the .ymm files nearby and the installed y-- libraries
+			int p = d.tokenBefore(tk.offset);
+			bool isImport = false;
+			for (int k = p; k >= 0 && k > p - 8; k--)
+				if (d.code[k].is("import")) isImport = true;
+			if (!isImport) return out;
+			std::set<std::string> seenFile;
+			std::error_code ec;
+			if (!d.path.empty())
+				for (auto it = fs::directory_iterator(fs::path(d.path).parent_path(), ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+					if (it->path().extension() == ".ymm" && it->path() != fs::path(d.path) && seenFile.insert(it->path().filename().string()).second)
+						out.push_back(item(it->path().filename().string(), 17, "file"));
+			for (auto &l : lib_.ymmLibraries())
+				if (seenFile.insert(fs::path(l.path).filename().string()).second) out.push_back(item(fs::path(l.path).filename().string(), 17, "installed library " + l.name, l.path));
+			return out;
+		}
+		if (tk.kind == Tok::FString && off < tk.end) return out;
 	}
 	int ws = off;
 	while (ws > 0 && isIdChar(d.text[ws - 1])) ws--;
 	int prev = d.tokenBefore(ws);
 	Resolver r(lib_, d);
 
+	// macros: `<<` at the start of a line
+	if (prev >= 0 && d.code[prev].is("<<") && d.code[prev].end == ws && (prev == 0 || d.code[prev - 1].line != d.code[prev].line)) {
+		static const std::map<std::string, std::string> ins = {{"import", "import>> \"$0\""}, {"if", "if>> $0"}, {"elif", "elif>> $0"}, {"else", "else>>"}, {"endif", "endif>>"},
+			{"ifdef", "ifdef>> ${1:NAME}"}, {"ifndef", "ifndef>> ${1:NAME}"}, {"endifdef", "endifdef>>"}, {"engrave", "engrave>> \"${1:file}\" as \"${2:name}\""},
+			{"replace", "replace>> \"${1:text}\" with \"${2:other}\""}};
+		for (auto &dr : lib_.directives()) {
+			json j = item(dr.name, KKeyword, "macro", dr.doc);
+			auto it = ins.find(dr.name);
+			if (it != ins.end()) { j["insertText"] = it->second; j["insertTextFormat"] = 2; }
+			out.push_back(j);
+		}
+		return out;
+	}
+	// `#mode=strict` and the sections of a class
+	if (prev >= 0 && d.code[prev].is("#") && d.code[prev].end == ws) {
+		out.push_back(item("mode=strict", KKeyword, "pragma", "Strict mode: every variable, field, parameter and result gets a written type; the compiler checks them."));
+		out.push_back(item("mode=dynamic", KKeyword, "pragma", "Dynamic mode (the default)."));
+		for (const char *sct : {"public:", "private:", "protected:"}) out.push_back(item(sct, KKeyword, "class section"));
+		return out;
+	}
+	// `is T as @v`: what may follow `as`
+	if (prev >= 0 && d.code[prev].is("as")) {
+		bool afterIs = false;
+		for (int k = prev - 1; k >= 0 && k > prev - 40 && !d.code[k].is("{") && !d.code[k].is("}"); k--) {
+			if (d.code[k].is("catch")) break;
+			if (d.code[k].is("is")) { afterIs = true; break; }
+		}
+		if (afterIs) {
+			out.push_back(item("@", KKeyword, "as @v", "Bind a reference to the tested variable: writes through v change it. Needs a variable that nothing else can change (S0035)."));
+			out.push_back(item("$", KKeyword, "as $v", "Bind a copy of the value."));
+			out.push_back(item("const", KKeyword, "as const v", "Bind a read-only name."));
+			out.push_back(item("@const", KKeyword, "as @const v", "A read-only reference."));
+			return out;
+		}
+	}
+	// a type is written here
+	if (!(prev >= 0 && d.code[prev].is(".") && d.code[prev].end == ws) && isTypeContext(d, prev)) {
+		std::set<std::string> seenT;
+		auto addT = [&](json j) { if (seenT.insert(j["label"].get<std::string>()).second) out.push_back(std::move(j)); };
+		for (auto &ty : lib_.types()) {
+			if (ty.name == "string" || ty.name == "float64" || ty.name == "NoType") continue; // spellings nobody should start with
+			if (ty.name == "list") addT(snippet("list[T]", "list[${1:int}]", "list of T"));
+			else if (ty.name == "set") addT(snippet("set[T]", "set[${1:int}]", "set of T"));
+			else if (ty.name == "dict") addT(snippet("dict[K, V]", "dict[${1:str}, ${2:int}]", "dict from K to V"));
+			else if (ty.name == "tuple") { addT(snippet("tuple[A, B]", "tuple[${1:int}, ${2:int}]", "tuple of fixed types")); addT(snippet("tuple[T, ...]", "tuple[${1:int}, ...]", "tuple of any length")); }
+			else if (ty.name == "function") addT(snippet("function[(A) -> R]", "function[(${1:int}) -> ${2:int}]", "function type"));
+			else if (ty.name == "class") addT(snippet("class[T]", "class[${1:Name}]", "a class value"));
+			else if (ty.name == "object") addT(snippet("object()", "object()", ty.doc));
+			else addT(item(ty.name, KClass, "type", ty.doc));
+		}
+		for (auto &sy : d.syms)
+			if (sy.kind == SymKind::Class && sy.owner < 0) addT(item(sy.name, sy.isEnum ? KEnum : KClass, sy.isEnum ? "enum" : "class", sy.detail));
+		for (auto *m : r.importedModules(off)) addT(item(m->name, KModule, "module", m->doc));
+		for (auto &im : d.imports) { // classes and enums that came in by name: `import Window from Raylib`
+			const Module *m = im.isFile ? nullptr : lib_.find(im.module);
+			if (!m) continue;
+			for (auto &c : m->classes) if (im.star || std::find(im.names.begin(), im.names.end(), c.name) != im.names.end()) addT(item(c.name, KClass, m->name + "." + c.name, c.doc));
+			for (auto &e : m->enums) if (im.star || std::find(im.names.begin(), im.names.end(), e.name) != im.names.end()) addT(item(e.name, KEnum, m->name + "." + e.name, e.doc));
+		}
+		addT(item("None", KKeyword, "type", "The type of None: `T | None` makes T optional."));
+		return out;
+	}
 	if (prev >= 1 && d.code[prev].is(".") && d.code[prev].end == ws) {
 		int b = prev - 1;
 		Target t;
@@ -497,7 +709,14 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 			Target e = r.exprType(r.exprStartBefore(b), b);
 			if (e.kind != Target::None) t = e;
 		}
-		addMembers(out, t, d, &r);
+		if (t.kind == Target::ModuleT && isTypeContext(d, prev)) { // `x: Raylib.` wants a class or an enum, not a function
+			Target mt = t;
+			json all = json::array();
+			addMembers(all, mt, d, &r, &lib_);
+			for (auto &j : all) if (j["kind"] == KClass || j["kind"] == KEnum) out.push_back(j);
+			return out;
+		}
+		addMembers(out, t, d, &r, &lib_);
 		return out;
 	}
 	if (prev >= 0 && d.code[prev].is(".") && d.code[prev].end == ws) return out; // member of something unknown
@@ -549,7 +768,28 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 	add(snippet("ifelse", "if ${1:condition}: {\n\t$2\n} else: {\n\t$0\n}", "if / else"));
 	add(snippet("try", "try: {\n\t$1\n} catch ${2:Error} as ${3:e} do: {\n\t$0\n}", "try / catch"));
 	add(snippet("main", "define function main(): {\n\t$0\n}", "program entry point"));
-	for (auto &k : lib_.keywords()) add(item(k, KKeyword));
+	for (auto &k : lib_.keywords()) add(item(k, KKeyword, "keyword", lib_.keywordDoc(k)));
+	for (auto &ty : lib_.types()) // `int(x)` conversions and the names of annotations
+		if (!lib_.builtinFn(ty.name) && ty.name != "NoType" && ty.name != "string" && ty.name != "float64") add(item(ty.name, KClass, "type", ty.doc));
+	{ // double underscore names: the hooks a class defines, the reflection members
+		std::string word = d.text.substr(ws, off - ws);
+		if (word.compare(0, 2, "__") == 0) {
+			for (auto &u : lib_.dunders()) add(item(u.name, u.kind == "hook" ? KMethod : KField, u.kind, u.doc));
+		}
+	}
+	// names that `import a, b from "file.ymm"` / `import * from "file.ymm"` bring in (a library written in y-- too)
+	for (auto &im : d.imports) {
+		if (!im.isFile || (im.owner >= 0 && im.owner != fn)) continue;
+		std::string path = resolveImportFile(d, im.module);
+		const Doc *w = path.empty() ? nullptr : loadFile(path);
+		if (!w) continue;
+		for (auto &sy : w->syms) {
+			if (sy.owner >= 0 || !(sy.kind == SymKind::Function || sy.kind == SymKind::Class || sy.kind == SymKind::Variable)) continue;
+			if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), sy.name) == im.names.end()) continue;
+			if (sy.kind == SymKind::Function) add(callItem(sy.name, KFunction, sy.detail, "from " + im.module, symCallable(sy)));
+			else add(item(sy.name, sy.kind == SymKind::Class ? KClass : KVariable, sy.detail, "from " + im.module));
+		}
+	}
 	for (auto &b : lib_.builtinFns()) {
 		std::string all;
 		for (auto &sg : b.sigs) all += (all.empty() ? "" : "\n") + sg;
@@ -585,11 +825,19 @@ std::string Server::explainFor(const Doc &d, int line, int col) const {
 				code += (code.empty() ? "" : " ") + g.code;
 	if (code.empty()) { // a code written in text, e.g. in a comment
 		std::string lt = d.lineText(line);
-		static const std::regex re(R"([EW]\d{4})");
+		static const std::regex re(R"([EWS]\d{4})");
 		for (auto m = std::sregex_iterator(lt.begin(), lt.end(), re); m != std::sregex_iterator(); ++m)
 			if ((int)m->position() <= col && col <= (int)(m->position() + m->length())) code = m->str();
 	}
-	if (code.empty() || compiler_.empty()) return "";
+	if (code.empty()) return "";
+	if (compiler_.empty()) { // no compiler to ask: the one-line table built from `ymm explain`
+		std::string r;
+		std::stringstream cs(code);
+		std::string one;
+		while (cs >> one)
+			if (const NamedDoc *c = lib_.code(one)) r += (r.empty() ? "" : "\n\n") + std::string("**") + one + " " + c->extra + "**\n\n" + c->doc;
+		return r;
+	}
 	std::string result;
 	std::stringstream codes(code);
 	std::string one;
@@ -618,10 +866,34 @@ json Server::hover(const Doc &d, int line, int col16) {
 		Target t = r.resolve(chain, idx);
 		auto &tk = d.code[idx];
 		std::string body;
+		// macros `<<import>> "f"`, the pragma `#mode=strict`, reflection members and hooks (`__var_names__`)
+		if (idx >= 1 && d.code[idx - 1].is("<<") && d.code[idx - 1].end == tk.offset)
+			if (const NamedDoc *dr = lib_.directive(tk.text)) { t = Target(); t.kind = Target::KeywordT; t.name = tk.text; t.text = "<<" + tk.text + ">>"; t.doc = dr->doc; }
+		if (tk.text == "mode" && idx >= 1 && d.code[idx - 1].is("#") && d.code[idx - 1].end == tk.offset) {
+			t = Target(); t.kind = Target::KeywordT; t.name = "mode"; t.text = "#mode=strict";
+			t.doc = "File mode pragma, before any code. `#mode=strict` makes the compiler check types: every variable, field, parameter and result gets a written type; `#mode=dynamic` is the default.";
+		}
+		if (tk.text.size() > 4 && tk.text.compare(0, 2, "__") == 0)
+			if (const DunderInfo *du = lib_.dunder(tk.text); du && (t.kind == Target::None || t.kind == Target::KeywordT)) {
+				t = Target(); t.kind = Target::KeywordT; t.name = tk.text; t.text = tk.text; t.doc = std::string(du->kind == "hook" ? "hook: " : "reflection member: ") + du->doc;
+			}
 		switch (t.kind) {
 		case Target::None: break;
-		case Target::KeywordT: body = fenced(t.text) + "\n\nkeyword"; break;
-		case Target::LocalSymT: body = fenced(t.text); break;
+		case Target::KeywordT:
+			body = fenced(t.text) + "\n\n" + (t.doc.empty() ? "keyword" : t.doc);
+			break;
+		case Target::LocalSymT: {
+			body = fenced(t.text);
+			if (t.localSym >= 0) { // a variable or parameter: the type it has here (narrowed, declared or inferred)
+				auto k = d.syms[t.localSym].kind;
+				if (k == SymKind::Variable || k == SymKind::Param) {
+					Target ty = r.typeOfVariable(tk.text, idx, 0);
+					std::string tn = r.typeName(ty);
+					if (!tn.empty()) body += "\n\ntype `" + tn + "`";
+				}
+			}
+			break;
+		}
 		default:
 			body = fenced(t.text.empty() ? t.name : t.text);
 			if (!t.doc.empty()) body += "\n\n" + t.doc;
@@ -739,7 +1011,25 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 		label = c->label(t.kind == Target::LocalSymT ? "" : q);
 		docText = c->doc;
 		offs = paramOffsets(label);
-	} else return nullptr;
+	} else {
+		// a function that `import f from "file.ymm"` brought in
+		const Sym *found = nullptr;
+		const Doc *fd = nullptr;
+		for (auto &im : d.imports) {
+			if (!im.isFile || found) continue;
+			if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), d.code[open - 1].text) == im.names.end()) continue;
+			std::string path = resolveImportFile(d, im.module);
+			const Doc *w = path.empty() ? nullptr : loadFile(path);
+			if (!w) continue;
+			for (auto &sy : w->syms)
+				if (sy.owner < 0 && sy.kind == SymKind::Function && sy.name == d.code[open - 1].text) { found = &sy; fd = w; break; }
+		}
+		if (!found || !fd) return nullptr;
+		Callable fc = symCallable(*found);
+		label = fc.label();
+		docText = "from " + fd->path;
+		offs = paramOffsets(label);
+	}
 	json params = json::array();
 	for (auto &o : offs) params.push_back({{"label", json::array({o.first, o.second})}});
 	int active = offs.empty() ? 0 : std::min<int>(commas, (int)offs.size() - 1);
@@ -828,7 +1118,7 @@ json Server::inlayHints(const Doc &d, int fromLine, int toLine) {
 
 // ---- semantic tokens: what each name is, so editors color namespaces, classes, methods, ... ------------
 
-enum { STNamespace, STClass, STEnum, STEnumMember, STFunction, STMethod, STProperty, STParameter, STVariable };
+enum { STNamespace, STClass, STEnum, STEnumMember, STFunction, STMethod, STProperty, STParameter, STVariable, STType, STMacro };
 enum { SMDeclaration = 1, SMReadonly = 2, SMDefaultLibrary = 4 };
 
 json Server::semanticTokens(const Doc &d) {
@@ -840,7 +1130,15 @@ json Server::semanticTokens(const Doc &d) {
 	int pl = 0, pc = 0;
 	for (int i = 0; i < (int)c.size(); i++) {
 		auto &t = c[i];
-		if (t.kind != Tok::Ident || keywords.count(t.text)) continue;
+		if (t.kind != Tok::Ident) continue;
+		if (i > 0 && c[i - 1].is("<<") && c[i - 1].end == t.offset && lib_.directive(t.text) && (i == 1 || c[i - 2].line != t.line)) { // <<import>>
+			int line = t.line, col = d.utf16Col(t.line, t.col), len = d.utf16Col(t.line, t.endCol) - col;
+			data.insert(data.end(), {line - pl, line == pl ? col - pc : col, len, STMacro, 0});
+			pl = line;
+			pc = col;
+			continue;
+		}
+		if (keywords.count(t.text)) continue;
 		bool afterDot = i > 0 && c[i - 1].is(".") && c[i - 1].end == t.offset;
 		bool called = i + 1 < (int)c.size() && c[i + 1].is("(");
 		Target tg = afterDot ? r.calleeAt(i) : r.resolve({t.text}, i);
@@ -875,9 +1173,14 @@ json Server::semanticTokens(const Doc &d) {
 			if (s.line == t.line && s.col == t.col) mods |= SMDeclaration;
 			break;
 		}
+		case Target::KeywordT:
+			if (lib_.typeInfo(t.text)) { type = STType; mods = SMDefaultLibrary; }
+			break;
 		default:
 			if (afterDot) type = called ? STMethod : STProperty;
 		}
+		if (type == STFunction && !afterDot && tg.kind == Target::BuiltinFnT && lib_.typeInfo(t.text) && !called) { type = STType; } // `x: int`
+		if (afterDot && t.text.compare(0, 2, "__") == 0 && lib_.dunder(t.text)) { type = STProperty; mods = SMDefaultLibrary; } // __var_names__
 		if (type == STVariable && !afterDot) { // a typed local: parameter or variable
 			int fn = d.enclosingFunction(t.offset);
 			for (auto &s : d.syms)
@@ -961,11 +1264,9 @@ json Server::definition(const Doc &d, int line, int col16) {
 			for (int k = p; k >= 0 && k > p - 8; k--)
 				if (d.code[k].is("import")) isImport = true;
 			if (!isImport || t.text.size() < 2) continue;
-			fs::path base = fs::path(uriToPath(d.uri)).parent_path();
-			fs::path target = base / t.text.substr(1, t.text.size() - 2);
-			std::error_code ec;
-			if (fs::exists(target, ec))
-				return {{"uri", pathToUri(fs::weakly_canonical(target, ec).string())},
+			std::string target = resolveImportFile(d, t.text.substr(1, t.text.size() - 2));
+			if (!target.empty())
+				return {{"uri", pathToUri(target)},
 					{"range", {{"start", {{"line", 0}, {"character", 0}}}, {"end", {{"line", 0}, {"character", 0}}}}}};
 		}
 	int idx = -1;
@@ -981,6 +1282,18 @@ json Server::definition(const Doc &d, int line, int col16) {
 	if (sym >= 0) {
 		auto &s = d.syms[sym];
 		return loc(d, s.line, s.col, s.endCol, d.uri);
+	}
+	if (t.kind == Target::None && chain.size() == 1) { // a name that `import a from "file.ymm"` brought in
+		for (auto &im : d.imports) {
+			if (!im.isFile) continue;
+			if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), chain[0]) == im.names.end()) continue;
+			std::string path = resolveImportFile(d, im.module);
+			const Doc *w = path.empty() ? nullptr : loadFile(path);
+			if (!w) continue;
+			for (auto &s : w->syms)
+				if (s.owner < 0 && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable))
+					return loc(*w, s.line, s.col, s.endCol, w->uri);
+		}
 	}
 	if (t.kind == Target::None && chain.size() == 1) { // a top-level name in another workspace file
 		for (const Doc *w : workspaceDocs()) {
@@ -1127,17 +1440,17 @@ void Server::handle(const json &msg) {
 			if (params.contains("initializationOptions")) applySettings(params["initializationOptions"]);
 			else applySettings(json::object());
 			json caps = {{"textDocumentSync", {{"openClose", true}, {"change", 1}, {"save", {{"includeText", false}}}}},
-				{"completionProvider", {{"triggerCharacters", json::array({"."})}, {"resolveProvider", false}}},
+				{"completionProvider", {{"triggerCharacters", json::array({".", "<", "#", "\"", "/"})}, {"resolveProvider", false}}},
 				{"hoverProvider", true},
 				{"signatureHelpProvider", {{"triggerCharacters", json::array({"(", ","})}}},
 				{"inlayHintProvider", true},
-				{"semanticTokensProvider", {{"legend", {{"tokenTypes", json::array({"namespace", "class", "enum", "enumMember", "function", "method", "property", "parameter", "variable"})},
+				{"semanticTokensProvider", {{"legend", {{"tokenTypes", json::array({"namespace", "class", "enum", "enumMember", "function", "method", "property", "parameter", "variable", "type", "macro"})},
 				                                         {"tokenModifiers", json::array({"declaration", "readonly", "defaultLibrary"})}}},
 				                            {"full", true}}},
 				{"documentFormattingProvider", true}, {"foldingRangeProvider", true}, {"documentRangeFormattingProvider", true},
 				{"definitionProvider", true}, {"referencesProvider", true}, {"documentHighlightProvider", true},
 				{"documentSymbolProvider", true}, {"workspaceSymbolProvider", true}};
-			reply(id, {{"capabilities", caps}, {"serverInfo", {{"name", "ymm-lsp"}, {"version", "0.1.0"}}}});
+			reply(id, {{"capabilities", caps}, {"serverInfo", {{"name", "ymm-lsp"}, {"version", YMM_LSP_VERSION}}}});
 		} else if (method == "initialized") {
 			if (compiler_.empty() && !warnedNoCompiler_) {
 				warnedNoCompiler_ = true;
@@ -1159,9 +1472,10 @@ void Server::handle(const json &msg) {
 			d->version = td.value("version", 0);
 			d->update(td.value("text", ""));
 			std::string uri = d->uri;
+			std::string dir = d->path.empty() ? "" : fs::path(d->path).parent_path().string();
 			docs_[uri] = std::move(d);
-			// libraries may have been installed since the last scan
-			if (std::chrono::steady_clock::now() - lastScan_ > std::chrono::seconds(3)) scanLibraries();
+			// libraries may have been installed since the last scan, or sit next to a file in a new folder
+			if (std::chrono::steady_clock::now() - lastScan_ > std::chrono::seconds(3) || (!dir.empty() && scannedDirs_.insert(dir).second)) scanLibraries();
 			scheduleDiagnostics(uri, true);
 		} else if (method == "textDocument/didChange") {
 			if (Doc *d = doc(params["textDocument"]["uri"].get<std::string>())) {

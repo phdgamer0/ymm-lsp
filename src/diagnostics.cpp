@@ -117,7 +117,7 @@ bool runCommand(const std::vector<std::string> &argv, const std::string &cwd, st
 }
 
 bool compileBuffer(const std::string &compiler, const std::string &docDir, const std::string &baseName, const std::string &text,
-	std::string &output) {
+	std::string &output, const std::vector<std::string> &flags) {
 	std::error_code ec;
 	std::string tmpl = (fs::temp_directory_path(ec) / "ymm-lsp-XXXXXX").string();
 	std::vector<char> t(tmpl.begin(), tmpl.end());
@@ -138,7 +138,10 @@ bool compileBuffer(const std::string &compiler, const std::string &docDir, const
 			count++;
 		}
 	}
-	bool ok = runCommand({compiler, "-c", base}, dir.string(), output, 15000);
+	std::vector<std::string> argv{compiler, "-c"};
+	for (auto &f : flags) argv.push_back(f); // -D NAME, --release
+	argv.push_back(base);
+	bool ok = runCommand(argv, dir.string(), output, 15000);
 	fs::remove_all(dir, ec); // removes the symlinks, not their targets
 	return ok;
 }

@@ -7,7 +7,11 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
 
 - Diagnostics: runs `ymm -c` on a copy of the buffer in a temp directory (entries of the document's folder are
   symlinked there, so nothing is written to your tree) and maps `error[E0013 NameError]` / `warning[W0001 ...]`
-  blocks to LSP diagnostics with code, message and help lines. On type (400 ms debounce) or on save.
+  blocks to LSP diagnostics with code, message and help lines. On type (400 ms debounce) or on save. The compiler
+  is the only source for `#mode=strict` files: its strict checker's `S0001`..`S0041` (types, calls, narrowing, const,
+  closure captures, libraries by their signature files) arrive like any other code, and hover shows `ymm explain` for them
+  (a built-in one-line table of every `E`, `W` and `S` code is used when no compiler is found). `-D NAME` and `--release`
+  can be set (`ymm.defines`, `ymm.release`); `ymm.json` next to the file works as it does for `ymm`.
 - Completion: keywords, built-ins, snippets (`define function`, `define class`, `for`, `while`, `if`, `try`, ...),
   names in the file, imported modules, `Module.` members, `Module.Class.` statics/constants, `Module.Enum.` members,
   and `obj.` members when the type is known: `let x = Module.Class(...)`, `let x: Window = ...`, a parameter
@@ -19,6 +23,28 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   (`g.union(...)` on a `set[tuple[int, int]]` gives a `set[tuple[int, int]]`). The table is generated from the
   language's strict signature rows (`y---lang/src/strict_sigs.cpp`) and `ymm --dump-methods`:
   `python3 scripts/gen_methods.py ../y---lang` writes `data/builtins.json` (then rerun `cmake`).
+- New in 0.2 (the language of 2026-12-19, see `y---lang/docs/`):
+  - Types: completion after `x:` in a `let` or a parameter list, after `->`, `is`, inside `list[...]` and after `|` offers
+    `int float bool str bigint bytes None any`, `int8..int64 uint8..uint64 byte float32`, `list[T] set[T] dict[K, V]
+    tuple[A, B] tuple[T, ...] function[(A) -> R] class[T] object()`, the file's classes and enums, library classes (`Module.`
+    lists classes and enums only). Hover has a description of each type; inferred types know `3i8`, `1.5f32`, `b"ab"`,
+    `T | None`, `function[(int) -> int]` (a call of it gives its result) and fixed-width methods (`wrapping_add`, `checked_add`).
+  - Narrowing: `if x is C as v:` makes `v` a variable of the type `C` (members, hover, definition) and `if x is C:` narrows
+    `x` inside the block (and-chains); after `as` the binding modes `@`, `$`, `const`, `@const` are offered.
+  - Macros: `<<` at the start of a line lists `import if elif else endif ifdef ifndef endifdef engrave replace` (with their
+    arguments as a snippet), hover describes them, `import "..."` completes `.ymm` files and installed libraries, `#` offers
+    `mode=strict`, `mode=dynamic` and the class sections.
+  - Reflection members (`__var_names__`, `__ordered_var_names__`, `__ordered_var_pairs__`, `__var_reverse_pairs__`, `__super__`,
+    `__mro__`, `__parents__`, `__function_names__`, ...) after `.` on an object or class, the hooks (`__construct__`, `__plus__`,
+    `__to_string__`, ...) after `__`, all with a description on hover.
+  - Libraries: a `<Module>.json` description (the kit's output, with `properties`, `"ref": true` parameters and static
+    functions) or a `ylib.json` manifest (`signatures` rows), also rows of a `ylib.json` without any other key; the richer file of
+    a folder wins. Object fields show with their types, `@x` parameters as `@x`, and the editor's argument check leaves
+    reference parameters alone. Libraries written in y-- (`~/.yenv/lib/ymm/<name>.ymm` or `<name>/<name>.ymm`): `import "x.ymm"`
+    completion, go to definition (also of the names `import f from "x.ymm"` brings in), completion and signature help of them.
+  - Strict files get no argument errors from the editor (the compiler's checker does that, with the same rules); in dynamic
+    files a call inside `try: {...}` is not flagged, fixed-width ints count as ints, `@int` annotations and enum parameters
+    are understood.
 - Semantic tokens: modules (`namespace`), classes, enums, enum members, functions, methods, properties, parameters
   and variables, with `defaultLibrary` on library names, so editors color `Raylib.Window(...)` and `win.draw_circle`.
 - Formatting (whole document and range): indentation by `{ ( [` nesting, lines under `#public:` / `#private:` /
@@ -64,15 +90,21 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
     python3 tests/e2e.py build/ymm-lsp              # needs YMM (or the repo's ymm) and the y-lib-raylib docs
     YMM_LSP=$PWD/build/ymm-lsp nvim --headless -u tests/nvim/init.lua file.ymm
 
-`build/ymm-lsp --version` prints `ymm-lsp 0.1.0`.
+`build/ymm-lsp --version` prints `ymm-lsp 0.2.0`.
 
 ## Data it reads
 
-- Built-ins (keywords, built-in functions, built-in modules Math, Os, Time, ...): `data/builtins.json`, generated by
-  `scripts/gen_builtins.py <y---lang checkout> > data/builtins.json` and **compiled into the binary** (nothing to install).
-- Library descriptions `<Module>.json` (format of `y-lib-raylib/docs/raylib.json`), matched to `import Module`
-  case-insensitively, from (the first one found wins): the setting `ymm.libraryPaths`, directories in env
-  `YMM_LIB_PATH` (colon separated), the workspace folders and their `build/`, `lib/`, `docs/`, then `~/.yenv/lib`.
+- Built-ins (keywords, types, built-in functions and modules, methods of built-in values, reflection members and hooks, macros,
+  diagnostic codes): `data/builtins.json`, **compiled into the binary** (nothing to install). Generated from the language checkout,
+  not copied by hand: `scripts/regen.sh [path/to/y---lang]` runs `gen_builtins.py` (modules from `Documentations/LibDoc`),
+  `gen_methods.py` (`src/strict_sigs.cpp` and `ymm --dump-methods`) and `gen_lang.py` (keywords from `src/lexer.cpp`, types from
+  `src/parser.cpp`, hooks and reflection names from `src/objects.cpp` and `src/reflection.cpp`, macros from the lexer, codes from
+  `ymm explain`; only the one-line descriptions are written in the script, and a name without one is listed). Then rerun `cmake`.
+- Library descriptions `<Module>.json` (what the library kit writes, format in `y---lang/docs/libraries.md`) and `ylib.json`
+  manifests, matched to `import Module` case-insensitively, from (the first folder that has the module wins): the setting
+  `ymm.libraryPaths`, directories in env `YMM_LIB_PATH` (colon separated), the folders of the open files and the workspace
+  folders with their `build/`, `lib/`, `docs/` (the checker's `./` and `build/`), then `~/.yenv/lib`. The `ymm` subfolder of each
+  of these holds libraries written in y-- (`~/.yenv/lib/ymm`).
 - Compiler lookup: setting `ymm.path`, env `YMM`, `ymm` on PATH, `~/.yenv/bin/ymm`, `~/.yenv/bin/y_lang_new`.
 
 ## Settings (initializationOptions or workspace/didChangeConfiguration; flat `ymm.path` or nested `{"ymm":{"path":..}}`)
@@ -82,6 +114,8 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
 | `ymm.path` | compiler path |
 | `ymm.libraryPaths` | extra library description directories |
 | `ymm.diagnostics.onType` | bool, default true; false = diagnostics on open/save only |
+| `ymm.defines` | array of `"NAME"` / `"NAME=value"`, passed as `-D` (`<<if>>`, `<<ifdef>>`) |
+| `ymm.release` | bool, default false; true passes `--release` (warnings are errors) |
 
 ## Editors
 
@@ -91,5 +125,7 @@ for filetype `ymm` (see `tests/nvim/init.lua`). Emacs (eglot): `(add-to-list 'eg
 
 ## Limits
 
-Analysis is token based, not a parser: type inference follows initialisers, annotations, loops, calls and returns, not flow; no rename. Full-document sync (incremental changes are accepted too). Imports of `.ymm` files are
-not followed for completion.
+Analysis is token based, not a parser: type inference follows initialisers, annotations, loops, calls and returns, not flow;
+narrowing is read from `if x is T` headers and `as` bindings (no `or`/`not`, no flow after the block); no rename. Full-document sync
+(incremental changes are accepted too). Imports of `.ymm` files give names, signatures and definitions, not types of their results.
+Closure capture lists `<<a, @b>>` and `skip` get no special help.

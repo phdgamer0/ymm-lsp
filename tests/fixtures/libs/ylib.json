@@ -1,0 +1,86 @@
+{
+ "name": "kittest",
+ "module": "KitTest",
+ "version": "0.0.0",
+ "kind": "cpp",
+ "entry": "liby-kittest.so",
+ "signatures": [
+  "@KitTest.Add(int, int) -> int",
+  "@KitTest.Scale(float, float?) -> float",
+  "@KitTest.Total(list[num]) -> float",
+  "@KitTest.Show(int | str) -> str",
+  "@KitTest.Live() -> int",
+  "@KitTest.Ramp(int) -> Buffer",
+  "@KitTest.Ramps(int) -> list[Buffer]",
+  "@KitTest.TotalSize(list[Buffer]) -> int",
+  "@KitTest.Apply(function, any, int?) -> any",
+  "@KitTest.Fold(function, list, any) -> any",
+  "@KitTest.ShadeName(Shade) -> str",
+  "@KitTest.Combine(int, *Opt | list | int) -> int",
+  "@KitTest.Buffer(int) -> Buffer",
+  "KitTest.Buffer.close() -> None",
+  "KitTest.Buffer.closed() -> bool",
+  "KitTest.Buffer.size() -> int",
+  "KitTest.Buffer.set(int, float) -> None",
+  "KitTest.Buffer.get(int) -> float",
+  "KitTest.Buffer.mix(Buffer) -> float",
+  "@KitTest.Pt.origin() -> Pt",
+  "@KitTest.Pt.at(int) -> Pt"
+ ],
+ "classes": [
+  {
+   "name": "Buffer"
+  },
+  {
+   "name": "Pt",
+   "constants": [
+    {
+     "name": "LIMIT",
+     "type": "int"
+    }
+   ]
+  }
+ ],
+ "enums": [
+  {
+   "name": "Shade",
+   "members": [
+    [
+     "DARK",
+     0
+    ],
+    [
+     "MID",
+     5
+    ],
+    [
+     "LIGHT",
+     6
+    ]
+   ]
+  },
+  {
+   "name": "Opt",
+   "members": [
+    [
+     "A",
+     1
+    ],
+    [
+     "B",
+     2
+    ],
+    [
+     "C",
+     4
+    ]
+   ]
+  }
+ ],
+ "values": [
+  {
+   "name": "ANSWER",
+   "type": "int"
+  }
+ ]
+}

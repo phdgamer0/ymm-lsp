@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
@@ -18,6 +19,8 @@ struct Settings {
 	std::string path;
 	std::vector<std::string> libraryPaths;
 	bool onType = true;
+	std::vector<std::string> defines; // NAME or NAME=value, passed as -D (for <<if>> and <<ifdef>>)
+	bool release = false;              // --release: warnings are errors
 };
 
 std::string uriToPath(const std::string &uri);
@@ -66,6 +69,10 @@ private:
 	void notify(const std::string &method, const json &params);
 	Doc *doc(const std::string &uri);
 	std::string explainFor(const Doc &d, int line, int col) const;
+	// where `import "rel"` finds the file: next to the importing file, the workspace, then the installed y-- libraries
+	std::string resolveImportFile(const Doc &d, const std::string &rel) const;
+	const Doc *loadFile(const std::string &path);
+	bool isTypeContext(const Doc &d, int prevIdx) const;
 
 	Sender send_;
 	Library lib_;
@@ -78,6 +85,7 @@ private:
 	struct Cached { long long mtime; std::shared_ptr<Doc> doc; };
 	std::map<std::string, Cached> fileCache_;
 	std::chrono::steady_clock::time_point lastScan_{};
+	std::set<std::string> scannedDirs_;
 	bool shutdown_ = false, exit_ = false, warnedNoCompiler_ = false;
 };
 

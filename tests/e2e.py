@@ -378,6 +378,104 @@ hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("meth.ymm
 hl = {(h["position"]["line"], h["label"]) for h in hints}
 check({(3, ": tuple[int, int]"), (4, ": list[str]"), (5, ": list[str]")} <= hl, "results of built-in methods are typed (%s)" % sorted(hl))
 
+
+# --- 0.2: strict mode, new types and syntax, libraries by manifest, .ymm libraries -------------------------
+FIX = os.path.join(HERE, "fixtures", "libs")
+notify("workspace/didChangeConfiguration", {"settings": {"ymm": {"libraryPaths": [FIX, RAYLIB], "defines": ["FLAG"]}}})
+time.sleep(0.3)
+
+def hover_text(name, line, ch):
+    h = request("textDocument/hover", td(name, line, ch))["result"]
+    return h["contents"]["value"] if h else ""
+
+STRICT_CLASSES = ('define class Shape: {\n   #public:\n      define function __construct__(name: str) -> None: { let self.name: str = name }\n   #protected:\n   #private:\n}\n'
+                  'define class Circle: inherits Shape: {\n   #public:\n      define function __construct__(r: float) -> None: { super("c") let self.r: float = r }\n      define function area() -> float: { return 1.0 }\n   #protected:\n   #private:\n}\n')
+# strict file: the compiler's S-codes come through, and the editor adds no argument errors of its own
+if HAVE_COMPILER:
+    src = '#mode=strict\ndefine function f(x: int8) -> int: {\n   return x\n}\ndefine function main() -> None: {\n   let a: int = "s"\n   println(f(3i8), f(7))\n}\n'
+    open_doc("st.ymm", src)
+    d = wait_diag(uri("st.ymm"), lambda ds: any(x.get("code") == "S0017" for x in ds)) or []
+    check(any(x.get("code") == "S0017" and x["range"]["start"]["line"] == 5 for x in d), "strict file: S0017 from the compiler at the right line (%s)" % [x.get("code") for x in d])
+    check(not any(x.get("source") == "ymm-lsp" for x in d), "strict file: no argument errors from the editor (f(7) on an int8 parameter)")
+    h = request("textDocument/hover", td("st.ymm", 5, 20))["result"]
+    check(h and "S0017" in h["contents"]["value"], "hover on an S0017 diagnostic shows its explanation")
+    # -D from the settings reaches the compiler: the code under <<ifdef>> FLAG is checked, so its error shows
+    src = 'define function main(): {\n<<ifdef>> FLAG\n   println(nope)\n<<endifdef>>\n}\n'
+    open_doc("def.ymm", src)
+    d = wait_diag(uri("def.ymm"), lambda ds: len(ds) > 0)
+    check(d is not None and any(x.get("code") == "E0013" for x in d), "ymm.defines: -D FLAG makes <<ifdef>> FLAG code compile")
+
+# completion in type positions
+src = '#mode=strict\ndefine function f(a: int, b: ) -> None: {\n   let x: list[] = []\n   if a is \n}\n'
+open_doc("ty.ymm", src)
+c = labels(request("textDocument/completion", td("ty.ymm", 1, 28)))
+check({"int", "int8", "uint64", "byte", "float32", "bigint", "bytes", "None", "list[T]", "function[(A) -> R]", "object()", "class[T]"} <= set(c), "type names in a parameter annotation (%s)" % c[:12])
+check("println" not in c and "define function" not in c, "no functions or snippets where a type goes")
+c = labels(request("textDocument/completion", td("ty.ymm", 2, 16)))
+check("int" in c and "dict[K, V]" in c, "type names inside list[...]")
+c = labels(request("textDocument/completion", td("ty.ymm", 3, 12)))
+check("int" in c and "str" in c, "type names after `is`")
+src = '#mode=strict\n' + STRICT_CLASSES + 'define function g(s: Shape | None, v: int | str) -> None: {\n   if s is Circle as c: {\n      c.\n   }\n   if s is Circle: {\n      s.\n   }\n   if v is int as \n   x: \n}\n'
+open_doc("nar.ymm", src)
+base = 1 + STRICT_CLASSES.count("\n")
+c = labels(request("textDocument/completion", td("nar.ymm", base + 2, 9)))
+check({"area", "r", "name"} <= set(c), "`if s is Circle as c:` gives c the members of Circle (%s)" % c[:6])
+check({"__var_names__", "__ordered_var_names__", "__ordered_var_pairs__", "__var_reverse_pairs__", "__super__", "__mro__", "__parents__", "__function_names__"} <= set(c), "reflection members on an object")
+c = labels(request("textDocument/completion", td("nar.ymm", base + 5, 9)))
+check({"area", "r"} <= set(c), "`if s is Circle:` narrows s inside the block")
+c = labels(request("textDocument/completion", td("nar.ymm", base + 7, 18)))
+check(c == ["@", "$", "const", "@const"], "after `is T as` the binding modes are offered (%s)" % c)
+h = hover_text("nar.ymm", base + 2, 6)
+check("Circle" in h, "hover on a narrowed name shows its type (%s)" % h.replace("\n", " "))
+
+# macros, pragma, hooks, docs on hover
+src = '<<\n#\ndefine class A: {\n   #public:\n      define function __pl\n   #private:\n   #protected:\n}\n<<import>> "x.ymm"\nlet n: uint8 = 3\nlet q = a.__var_names__\n'
+open_doc("mac.ymm", src)
+c = labels(request("textDocument/completion", td("mac.ymm", 0, 2)))
+check({"import", "if", "ifdef", "engrave", "endif", "replace"} <= set(c), "`<<` lists the macro directives (%s)" % c)
+c = labels(request("textDocument/completion", td("mac.ymm", 1, 1)))
+check({"mode=strict", "mode=dynamic"} <= set(c), "`#` offers the pragma")
+c = labels(request("textDocument/completion", td("mac.ymm", 4, 26)))
+check({"__plus__", "__construct__", "__destruct__", "__to_string__", "__copy__"} <= set(c), "`__pl` in a class offers the hooks")
+h = hover_text("mac.ymm", 8, 4)
+check("import" in h and "once" in h, "hover on a macro directive (%s)" % h.replace("\n", " "))
+h = hover_text("mac.ymm", 9, 7)
+check("uint8" in h and "overflow" in h.lower(), "hover on a fixed-width type")
+h = hover_text("mac.ymm", 10, 14)
+check("reflection" in h, "hover on a reflection member (%s)" % h.replace("\n", " "))
+h = hover_text("mac.ymm", 9, 0)
+check("keyword" in h or "Declare" in h, "hover on a keyword has its description")
+
+# libraries by manifest: properties, ref parameters, statics, rows from ylib.json
+src = 'import Pts\nimport KitTest\ndefine function main(): {\n   let p = Pts.Pt(1.0)\n   p.\n   Pts.swap_pts(\n   KitTest.\n   let b: KitTest.\n   let o = KitTest.Pt.origin()\n   o.\n}\n'
+open_doc("pts.ymm", src)
+c = labels(request("textDocument/completion", td("pts.ymm", 4, 5)))
+check({"norm", "origin", "x", "id"} <= set(c), "properties and statics of a library object (%s)" % c[:5])
+r = request("textDocument/signatureHelp", td("pts.ymm", 5, 17))["result"]
+check(r and "@a: Pt" in r["signatures"][0]["label"], "a `ref` parameter shows as @a in signature help (%s)" % (r and r["signatures"][0]["label"]))
+c = labels(request("textDocument/completion", td("pts.ymm", 6, 11)))
+check({"Add", "Scale", "Buffer", "Shade", "ANSWER"} <= set(c), "functions of a ylib.json manifest (signature rows)")
+c = labels(request("textDocument/completion", td("pts.ymm", 7, 18)))
+check(set(c) == {"Shade", "Opt", "Buffer", "Pt"}, "`Module.` in a type position lists classes and enums only (%s)" % c)
+c = labels(request("textDocument/completion", td("pts.ymm", 9, 5)))
+check({"x", "y"} & set(c) == set() and {"at", "origin"} <= set(c) or "origin" in c, "statics of a manifest class (rows with @)")
+
+# installed .ymm libraries
+src = 'import "m"\nimport triple from "mathx.ymm"\ndefine function main(): {\n   triple(2)\n   tri\n}\n'
+open_doc("yl.ymm", src)
+c = labels(request("textDocument/completion", td("yl.ymm", 0, 9)))
+check("mathx.ymm" in c, "import \"...\" offers the installed .ymm libraries (%s)" % c)
+c = labels(request("textDocument/completion", td("yl.ymm", 4, 6)))
+check("triple" in c, "a name imported from a .ymm file is completed")
+r = request("textDocument/definition", td("yl.ymm", 3, 5))["result"]
+check(r and r["uri"].endswith("ymm/mathx/mathx.ymm"), "go to the definition of a name from an installed .ymm library")
+r = request("textDocument/signatureHelp", td("yl.ymm", 3, 10))["result"]
+check(r and "triple(x: int)" in r["signatures"][0]["label"], "signature help for a function of a .ymm library")
+
+# semantic tokens know types and macros
+toks = request("textDocument/semanticTokens/full", {"textDocument": {"uri": uri("mac.ymm")}})["result"]["data"]
+check(len(toks) % 5 == 0 and len(toks) > 0, "semantic tokens for a file with macros and types")
+
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)
