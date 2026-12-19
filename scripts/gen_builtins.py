@@ -21,15 +21,15 @@ FUNCS = {
     "float": ("float(x)", "Convert a value to float."),
     "bool": ("bool(x)", "Convert a value to bool."),
     "string": ("string(x)", "Convert a value to a string."),
-    "range": ("range(start, stop?, step?)", "Sequence of integers, as in for i in range(0, 10)."),
+    "range": ("range(end)", "Lazy sequence of integers: range(end) is 0 up to end, range(start, end) start up to end, range(start, end, step) with a step (negative counts down); the end is not included."),
     "list": ("list(x?)", "Build a list from an iterable, or an empty list."),
     "set": ("set(x?)", "Build a set from an iterable, or an empty set."),
     "tuple": ("tuple(x?)", "Build a tuple from an iterable."),
     "dict": ("dict(pairs?)", "Build a dictionary from pairs, or an empty one."),
     "pair": ("pair(key, value)", "Build a key/value pair."),
     "sum": ("sum(list)", "Sum of the elements of a collection."),
-    "max": ("max(a, b, ...)", "Largest of the arguments, or of one collection."),
-    "min": ("min(a, b, ...)", "Smallest of the arguments, or of one collection."),
+    "max": ("max(*values)", "Largest of the arguments, or of one collection."),
+    "min": ("min(*values)", "Smallest of the arguments, or of one collection."),
     "swap": ("swap(@a, @b)", "Exchange the values of two variables."),
     "isLocked": ("isLocked(x)", "True if the value is locked against changes."),
     "isConst": ("isConst(x)", "True if the value is constant."),
@@ -73,8 +73,11 @@ def parse_module(path):
     return mod
 
 mods = [m for m in (parse_module(p) for p in sorted(glob.glob(os.path.join(root, "Documentations/LibDoc/*/*.txt")))) if m]
+# overloads: the first is the `sig`; signature help lists all of them
+OVERLOADS = {"range": ["range(end)", "range(start, end)", "range(start, end, step)"], "max": ["max(collection)", "max(*values)"],
+             "min": ["min(collection)", "min(*values)"]}
 out = {"keywords": KEYWORDS,
-       "functions": [{"name": k, "sig": v[0], "doc": v[1]} for k, v in FUNCS.items()],
+       "functions": [dict({"name": k, "sig": v[0], "doc": v[1]}, **({"sigs": OVERLOADS[k]} if k in OVERLOADS else {})) for k, v in FUNCS.items()],
        "modules": mods}
 json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
 print()

@@ -19,9 +19,11 @@ rows = src[src.index('R"ROWS(') + 7: src.index(')ROWS"')]
 # receiver pattern -> the kinds of values it applies to (the LSP's type names)
 KINDS = {'str': ['str'], 'list[T]': ['list'], 'seq[T]': ['list', 'tuple'], 'seq[list[U]]': ['list', 'tuple'],
          'list[list[U]]': ['list'], 'seq[tuple[K, V]]': ['list', 'tuple'], 'set[T]': ['set'], 'dict[K, V]': ['dict'],
+         'tuple[T, ...]': ['tuple'], 'bytes': ['bytes'], 'fixed': ['fixed'], 'vector[T]': ['vector'], 'vector[int]': ['vector'], 'file': ['file'],
+         'path': ['path'], 'permission': ['permission'], 'serial': ['serial'],
          'num': ['int', 'float'], 'int': ['int'], 'float': ['float'], 'bigint': ['bigint'], 'range': ['range']}
 VM_KIND = {'string': 'str', 'list': 'list', 'tuple': 'tuple', 'set': 'set', 'dict': 'dict', 'int': 'int',
-           'range': 'range', 'vector': 'vector', 'file': 'file'}
+           'range': 'range', 'vector': 'vector', 'file': 'file', 'bytes': 'bytes'}
 
 
 def split_top(s, sep=','):

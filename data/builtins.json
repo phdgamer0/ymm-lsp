@@ -14,10 +14,26 @@
   "break",
   "continue",
   "skip",
+  "delete",
+  "true",
+  "false",
+  "and",
+  "or",
+  "not",
+  "xor",
+  "nand",
+  "nor",
+  "nxor",
+  "cached",
+  "lambda",
+  "omit",
+  "is",
+  "in",
+  "const",
   "try",
   "catch",
-  "finally",
   "throw",
+  "finally",
   "assert",
   "switch",
   "case",
@@ -26,26 +42,14 @@
   "from",
   "class",
   "inherits",
-  "const",
-  "lambda",
-  "cached",
-  "delete",
-  "omit",
-  "in",
-  "is",
-  "and",
-  "or",
-  "not",
-  "xor",
-  "nand",
-  "nor",
-  "nxor",
-  "true",
-  "false",
+  "public",
+  "private",
+  "protected",
+  "as",
   "None",
   "self",
-  "obj",
-  "as"
+  "super",
+  "obj"
  ],
  "functions": [
   {
@@ -306,38 +310,61 @@
   },
   {
    "module": "FileStream",
-   "doc": "File I/O — open files for reading and writing. A FileStream object exposes Read, ReadLines, Write, Clear, Close, and IsOpen methods on the returned file handle. See ValueTypeDoc/file/file.txt for the full list of file-handle methods.",
+   "doc": "File I/O: open files with flags, the Path object, the Permission object, and the methods of the returned file handle. Names are snake_case. The old PascalCase names (Open, SafeOpen, IsOpen, Write, Clear, Read, ReadLines, Close) were removed; using one gives an error that names the new name, and `ymm fix` renames them.",
    "functions": [
     {
-     "name": "Open",
+     "name": "open",
      "params": [
       {
        "name": "path",
-       "type": "string()",
-       "optional": false
-      }
-     ],
-     "returns": "file()",
-     "doc": "Opens the file at the given path for reading and writing (std::fstream with in|out|ate flags).",
-     "sig": "file() Open(path: string())"
-    },
-    {
-     "name": "SafeOpen",
-     "params": [
-      {
-       "name": "path",
-       "type": "string()",
+       "type": "string() | Path",
        "optional": false
       },
       {
-       "name": "fallback",
-       "type": "any() = none()",
+       "name": "*flags",
+       "type": "",
        "optional": false
       }
      ],
      "returns": "file()",
-     "doc": "Attempts to open the file at path.",
-     "sig": "file() SafeOpen(path: string(), fallback: any() = none())"
+     "doc": "Opens the file at path.",
+     "sig": "file() open(path: string() | Path, *flags)"
+    },
+    {
+     "name": "safe_open",
+     "params": [
+      {
+       "name": "path",
+       "type": "string() | Path",
+       "optional": false
+      },
+      {
+       "name": "fail",
+       "type": "any() = none(), *flags) file() Path.safe_open(fail: any() = none()",
+       "optional": false
+      },
+      {
+       "name": "*flags",
+       "type": "",
+       "optional": false
+      }
+     ],
+     "returns": "file()",
+     "doc": "Like open, but a failure that comes from the disk (missing file, permission denied, file exists, path is a directory) returns fail instead of raising.",
+     "sig": "file() safe_open(path: string() | Path, fail: any() = none(), *flags) file() Path.safe_open(fail: any() = none(), *flags)"
+    },
+    {
+     "name": "Permission",
+     "params": [
+      {
+       "name": "bits",
+       "type": "int = 0",
+       "optional": false
+      }
+     ],
+     "returns": "",
+     "doc": "An immutable object holding the permission bits.",
+     "sig": "Permission(bits: int = 0)"
     }
    ],
    "values": []
@@ -1528,7 +1555,7 @@
      "name": "Args",
      "params": [],
      "returns": "list()",
-     "doc": "Returns the command-line arguments of the current process as a list of strings.",
+     "doc": "Returns the script path as the first element, followed by the user-supplied arguments.",
      "sig": "list() Args()"
     },
     {
@@ -1703,6 +1730,194 @@
     "mutates": false
    }
   ],
+  "bytes": [
+   {
+    "recv": "bytes",
+    "name": "append",
+    "params": [
+     "uint8"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "extend",
+    "params": [
+     "bytes"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "extend",
+    "params": [
+     "iter[uint8]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "insert",
+    "params": [
+     "int",
+     "uint8"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "remove",
+    "params": [
+     "uint8"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "pop",
+    "params": [],
+    "returns": "uint8",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "pop",
+    "params": [
+     "int"
+    ],
+    "returns": "uint8",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "clear",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "reverse",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "reverse",
+    "params": [
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "sort",
+    "params": [],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "sort",
+    "params": [
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "sort",
+    "params": [
+     "bool",
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "bytes",
+    "name": "find",
+    "params": [
+     "uint8"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "find",
+    "params": [
+     "bytes"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "index",
+    "params": [
+     "uint8"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "index",
+    "params": [
+     "bytes"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "count",
+    "params": [
+     "uint8"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "count",
+    "params": [
+     "bytes"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "hex",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "to_str",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "bytes",
+    "name": "decode",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   }
+  ],
   "dict": [
    {
     "recv": "dict[K, V]",
@@ -1731,7 +1946,7 @@
      "V"
     ],
     "returns": "V",
-    "mutates": false
+    "mutates": true
    },
    {
     "recv": "dict[K, V]",
@@ -1755,6 +1970,13 @@
     "params": [
      "K"
     ],
+    "returns": "V",
+    "mutates": true
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "pop",
+    "params": [],
     "returns": "V",
     "mutates": true
    },
@@ -1930,8 +2152,8 @@
      "dict[K, V]",
      "function[(V, V) -> V]"
     ],
-    "returns": "dict[K, V]",
-    "mutates": false
+    "returns": "self",
+    "mutates": true
    },
    {
     "recv": "dict[K, V]",
@@ -1958,6 +2180,15 @@
    },
    {
     "recv": "dict[K, V]",
+    "name": "sorted_keys",
+    "params": [
+     "bool"
+    ],
+    "returns": "list[K]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
     "name": "to_list",
     "params": [],
     "returns": "list[tuple[K, V]]",
@@ -1967,44 +2198,528 @@
   "file": [
    {
     "recv": "file",
-    "name": "IsOpen",
-    "params": null,
-    "returns": "",
+    "name": "is_open",
+    "params": [],
+    "returns": "bool",
     "mutates": false
    },
    {
     "recv": "file",
-    "name": "Write",
-    "params": null,
-    "returns": "",
+    "name": "write",
+    "params": [
+     "any"
+    ],
+    "returns": "None",
     "mutates": false
    },
    {
     "recv": "file",
-    "name": "Clear",
-    "params": null,
-    "returns": "",
+    "name": "write",
+    "params": [
+     "any",
+     "bool"
+    ],
+    "returns": "None",
     "mutates": false
    },
    {
     "recv": "file",
-    "name": "Read",
-    "params": null,
-    "returns": "",
+    "name": "clear",
+    "params": [],
+    "returns": "None",
     "mutates": false
    },
    {
     "recv": "file",
-    "name": "ReadLines",
-    "params": null,
-    "returns": "",
+    "name": "read",
+    "params": [],
+    "returns": "str",
     "mutates": false
    },
    {
     "recv": "file",
-    "name": "Close",
-    "params": null,
-    "returns": "",
+    "name": "read_lines",
+    "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_lines",
+    "params": [
+     "bool"
+    ],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "close",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "size",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "seek",
+    "params": [
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "seek",
+    "params": [
+     "int",
+     "int"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "tell",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "rewind",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "eof",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "flush",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_line",
+    "params": [],
+    "returns": "str | None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_line",
+    "params": [
+     "bool"
+    ],
+    "returns": "str | None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_bytes",
+    "params": [],
+    "returns": "bytes",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_bytes",
+    "params": [
+     "int"
+    ],
+    "returns": "bytes",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_raw",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "read_raw",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "write_bytes",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "write_bytes",
+    "params": [
+     "list[int]"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "write_bytes",
+    "params": [
+     "bytes"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "truncate",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "truncate",
+    "params": [
+     "int"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "is_binary",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "flags",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "path",
+    "params": [],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "permissions",
+    "params": [],
+    "returns": "permission",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "set_permissions",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "add_permissions",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "remove_permissions",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "owner_id",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "group_id",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "set_owner",
+    "params": [
+     "int"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "set_owner",
+    "params": [
+     "int",
+     "int"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "modified_time",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "set_modified_time",
+    "params": [
+     "num"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "copy_to",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "copy_to",
+    "params": [
+     "str | path",
+     "bool"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "move_to",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "file",
+    "name": "remove",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   }
+  ],
+  "fixed": [
+   {
+    "recv": "fixed",
+    "name": "wrapping_add",
+    "params": [
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "checked_add",
+    "params": [
+     "self"
+    ],
+    "returns": "self | None",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "saturating_add",
+    "params": [
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "overflowing_add",
+    "params": [
+     "self"
+    ],
+    "returns": "tuple[self, bool]",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "wrapping_sub",
+    "params": [
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "checked_sub",
+    "params": [
+     "self"
+    ],
+    "returns": "self | None",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "saturating_sub",
+    "params": [
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "overflowing_sub",
+    "params": [
+     "self"
+    ],
+    "returns": "tuple[self, bool]",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "wrapping_mul",
+    "params": [
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "checked_mul",
+    "params": [
+     "self"
+    ],
+    "returns": "self | None",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "saturating_mul",
+    "params": [
+     "self"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "overflowing_mul",
+    "params": [
+     "self"
+    ],
+    "returns": "tuple[self, bool]",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "wrapping_neg",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "checked_neg",
+    "params": [],
+    "returns": "self | None",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "saturating_neg",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "overflowing_neg",
+    "params": [],
+    "returns": "tuple[self, bool]",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "wrapping_shl",
+    "params": [
+     "any"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "checked_shl",
+    "params": [
+     "any"
+    ],
+    "returns": "self | None",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "overflowing_shl",
+    "params": [
+     "any"
+    ],
+    "returns": "tuple[self, bool]",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "abs",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "fixed",
+    "name": "to_string",
+    "params": [],
+    "returns": "str",
     "mutates": false
    }
   ],
@@ -2103,6 +2818,15 @@
     "name": "digits",
     "params": [],
     "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "base",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
     "mutates": false
    },
    {
@@ -2366,6 +3090,15 @@
     "name": "digits",
     "params": [],
     "returns": "list[int]",
+    "mutates": false
+   },
+   {
+    "recv": "num",
+    "name": "base",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
     "mutates": false
    },
    {
@@ -2662,6 +3395,22 @@
    },
    {
     "recv": "seq[T]",
+    "name": "sorted",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "sorted",
+    "params": [
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
     "name": "join",
     "params": [],
     "returns": "str",
@@ -2954,6 +3703,16 @@
    },
    {
     "recv": "seq[T]",
+    "name": "reduce",
+    "params": [
+     "function[(T, T) -> T]",
+     "T"
+    ],
+    "returns": "T",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
     "name": "scan",
     "params": [
      "function[(U, T) -> U]",
@@ -2968,16 +3727,7 @@
     "params": [
      "function[(T) -> None]"
     ],
-    "returns": "list[T]",
-    "mutates": false
-   },
-   {
-    "recv": "seq[T]",
-    "name": "partition",
-    "params": [
-     "function[(T) -> bool]"
-    ],
-    "returns": "list[list[T]]",
+    "returns": "self",
     "mutates": false
    },
    {
@@ -3002,10 +3752,19 @@
     "mutates": false
    },
    {
-    "recv": "seq[T]",
+    "recv": "list[T]",
     "name": "chunk",
     "params": [
      "int"
+    ],
+    "returns": "list[list[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "partition",
+    "params": [
+     "function[(T) -> bool]"
     ],
     "returns": "list[list[T]]",
     "mutates": false
@@ -3028,6 +3787,15 @@
     "recv": "list[T]",
     "name": "enumerate",
     "params": [],
+    "returns": "list[tuple[int, T]]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
+    "name": "enumerate",
+    "params": [
+     "int"
+    ],
     "returns": "list[tuple[int, T]]",
     "mutates": false
    },
@@ -3090,22 +3858,6 @@
     "recv": "list[T]",
     "name": "flatten",
     "params": [],
-    "returns": "list[T]",
-    "mutates": false
-   },
-   {
-    "recv": "list[T]",
-    "name": "sorted",
-    "params": [],
-    "returns": "list[T]",
-    "mutates": false
-   },
-   {
-    "recv": "list[T]",
-    "name": "sorted",
-    "params": [
-     "bool"
-    ],
     "returns": "list[T]",
     "mutates": false
    },
@@ -3323,6 +4075,27 @@
    },
    {
     "recv": "list[T]",
+    "name": "sort",
+    "params": [
+     "bool",
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "sort",
+    "params": [
+     "bool",
+     "bool",
+     "function[(T, T) -> bool]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
     "name": "sort_by",
     "params": [
      "function[(T) -> U]"
@@ -3498,19 +4271,433 @@
     "mutates": false
    }
   ],
+  "path": [
+   {
+    "recv": "path",
+    "name": "text",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "parent",
+    "params": [],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "name",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "stem",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "extension",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "is_absolute",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "parts",
+    "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "join",
+    "params": [
+     "*str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "absolute",
+    "params": [],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "normalize",
+    "params": [],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "canonical",
+    "params": [],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "relative",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "with_name",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "with_extension",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "exists",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "is_file",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "is_dir",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "is_symlink",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "list",
+    "params": [],
+    "returns": "list[path]",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "make_dir",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "open",
+    "params": [
+     "*int"
+    ],
+    "returns": "file",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "safe_open",
+    "params": [],
+    "returns": "file | None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "safe_open",
+    "params": [
+     "T",
+     "*int"
+    ],
+    "returns": "file | T",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "size",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "permissions",
+    "params": [],
+    "returns": "permission",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "set_permissions",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "add_permissions",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "remove_permissions",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "owner_id",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "group_id",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "set_owner",
+    "params": [
+     "int"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "set_owner",
+    "params": [
+     "int",
+     "int"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "modified_time",
+    "params": [],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "set_modified_time",
+    "params": [
+     "num"
+    ],
+    "returns": "None",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "copy_to",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "copy_to",
+    "params": [
+     "str | path",
+     "bool"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "move_to",
+    "params": [
+     "str | path"
+    ],
+    "returns": "path",
+    "mutates": false
+   },
+   {
+    "recv": "path",
+    "name": "remove",
+    "params": [],
+    "returns": "None",
+    "mutates": false
+   }
+  ],
+  "permission": [
+   {
+    "recv": "permission",
+    "name": "owner_can_read",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "owner_can_write",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "owner_can_exec",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "group_can_read",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "group_can_write",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "group_can_exec",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "others_can_read",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "others_can_write",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "others_can_exec",
+    "params": [],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "has",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "add",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "permission",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "remove",
+    "params": [
+     "*int | permission"
+    ],
+    "returns": "permission",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "to_int",
+    "params": [],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "to_octal",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "permission",
+    "name": "to_string",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   }
+  ],
   "range": [
    {
     "recv": "range",
     "name": "min",
     "params": [],
-    "returns": "int",
+    "returns": "int | float",
     "mutates": false
    },
    {
     "recv": "range",
     "name": "max",
     "params": [],
-    "returns": "int",
+    "returns": "int | float",
     "mutates": false
    },
    {
@@ -3518,6 +4705,49 @@
     "name": "step",
     "params": [],
     "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "range",
+    "name": "reverse",
+    "params": [],
+    "returns": "range",
+    "mutates": false
+   },
+   {
+    "recv": "range",
+    "name": "reverse",
+    "params": [
+     "bool"
+    ],
+    "returns": "range",
+    "mutates": false
+   }
+  ],
+  "serial": [
+   {
+    "recv": "serial",
+    "name": "read",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "serial",
+    "name": "write",
+    "params": [
+     "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "serial",
+    "name": "close",
+    "params": [],
+    "returns": "None",
     "mutates": false
    }
   ],
@@ -3810,6 +5040,7 @@
     "recv": "str",
     "name": "sort",
     "params": [
+     "bool?",
      "bool?"
     ],
     "returns": "str",
@@ -3902,7 +5133,8 @@
     "recv": "str",
     "name": "strip",
     "params": [
-     "str?"
+     "str?",
+     "bool?"
     ],
     "returns": "str",
     "mutates": false
@@ -3911,7 +5143,8 @@
     "recv": "str",
     "name": "lstrip",
     "params": [
-     "str?"
+     "str?",
+     "bool?"
     ],
     "returns": "str",
     "mutates": false
@@ -3920,7 +5153,8 @@
     "recv": "str",
     "name": "rstrip",
     "params": [
-     "str?"
+     "str?",
+     "bool?"
     ],
     "returns": "str",
     "mutates": false
@@ -3930,7 +5164,8 @@
     "name": "center",
     "params": [
      "int",
-     "str?"
+     "str?",
+     "bool?"
     ],
     "returns": "str",
     "mutates": false
@@ -3940,7 +5175,8 @@
     "name": "ljust",
     "params": [
      "int",
-     "str?"
+     "str?",
+     "bool?"
     ],
     "returns": "str",
     "mutates": false
@@ -3950,7 +5186,8 @@
     "name": "rjust",
     "params": [
      "int",
-     "str?"
+     "str?",
+     "bool?"
     ],
     "returns": "str",
     "mutates": false
@@ -4071,6 +5308,16 @@
    },
    {
     "recv": "str",
+    "name": "indent",
+    "params": [
+     "int",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
     "name": "wrap",
     "params": [
      "int"
@@ -4165,6 +5412,16 @@
     "name": "find",
     "params": [
      "str"
+    ],
+    "returns": "int",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "find",
+    "params": [
+     "str",
+     "int"
     ],
     "returns": "int",
     "mutates": false
@@ -4339,6 +5596,25 @@
     "recv": "str",
     "name": "chars",
     "params": [],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "chars",
+    "params": [
+     "int"
+    ],
+    "returns": "list[str]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "chars",
+    "params": [
+     "int",
+     "int"
+    ],
     "returns": "list[str]",
     "mutates": false
    },
@@ -4637,6 +5913,22 @@
    },
    {
     "recv": "seq[T]",
+    "name": "sorted",
+    "params": [],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
+    "name": "sorted",
+    "params": [
+     "bool"
+    ],
+    "returns": "self",
+    "mutates": false
+   },
+   {
+    "recv": "seq[T]",
     "name": "join",
     "params": [],
     "returns": "str",
@@ -4929,12 +6221,12 @@
    },
    {
     "recv": "seq[T]",
-    "name": "scan",
+    "name": "reduce",
     "params": [
-     "function[(U, T) -> U]",
-     "U"
+     "function[(T, T) -> T]",
+     "T"
     ],
-    "returns": "list[U]",
+    "returns": "T",
     "mutates": false
    },
    {
@@ -4943,16 +6235,7 @@
     "params": [
      "function[(T) -> None]"
     ],
-    "returns": "list[T]",
-    "mutates": false
-   },
-   {
-    "recv": "seq[T]",
-    "name": "partition",
-    "params": [
-     "function[(T) -> bool]"
-    ],
-    "returns": "list[list[T]]",
+    "returns": "self",
     "mutates": false
    },
    {
@@ -4978,15 +6261,6 @@
    },
    {
     "recv": "seq[T]",
-    "name": "chunk",
-    "params": [
-     "int"
-    ],
-    "returns": "list[list[T]]",
-    "mutates": false
-   },
-   {
-    "recv": "seq[T]",
     "name": "copy",
     "params": [],
     "returns": "self",
@@ -5000,108 +6274,190 @@
     "mutates": false
    },
    {
-    "recv": "tuple",
-    "name": "sample",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "cumsum",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "diff",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "drop",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "drop_while",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "enumerate",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "filter",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "flat_map",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "pairs",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "reverse",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "reversed",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "sorted",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "sorted_by",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
+    "recv": "tuple[T, ...]",
     "name": "take",
-    "params": null,
-    "returns": "",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[T, ...]",
     "mutates": false
    },
    {
-    "recv": "tuple",
+    "recv": "tuple[T, ...]",
+    "name": "drop",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "sample",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "reversed",
+    "params": [],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "reverse",
+    "params": [],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "map",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "tuple[U, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "select",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "reject",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "filter",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
     "name": "take_while",
-    "params": null,
-    "returns": "",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "drop_while",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "sorted_by",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "cumsum",
+    "params": [],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "diff",
+    "params": [],
+    "returns": "tuple[T, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "scan",
+    "params": [
+     "function[(U, T) -> U]",
+     "U"
+    ],
+    "returns": "tuple[U, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "flat_map",
+    "params": [
+     "function[(T) -> list[U]]"
+    ],
+    "returns": "tuple[U, ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "windows",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[tuple[T, ...], ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "pairs",
+    "params": [],
+    "returns": "tuple[tuple[T, T], ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "enumerate",
+    "params": [],
+    "returns": "tuple[tuple[int, T], ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "enumerate",
+    "params": [
+     "int"
+    ],
+    "returns": "tuple[tuple[int, T], ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "zip",
+    "params": [
+     "iter[U]"
+    ],
+    "returns": "tuple[tuple[T, U], ...]",
+    "mutates": false
+   },
+   {
+    "recv": "tuple[T, ...]",
+    "name": "partition",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[tuple[T, ...]]",
     "mutates": false
    },
    {
@@ -5110,86 +6466,1648 @@
     "params": null,
     "returns": "",
     "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "windows",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "tuple",
-    "name": "zip",
-    "params": null,
-    "returns": "",
-    "mutates": false
    }
   ],
   "vector": [
    {
-    "recv": "vector",
+    "recv": "vector[T]",
     "name": "dimension",
-    "params": null,
-    "returns": "",
+    "params": [],
+    "returns": "int",
     "mutates": false
    },
    {
-    "recv": "vector",
+    "recv": "vector[T]",
     "name": "magnitude",
-    "params": null,
-    "returns": "",
+    "params": [],
+    "returns": "float",
     "mutates": false
    },
    {
-    "recv": "vector",
-    "name": "vector_reversal",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "vector",
-    "name": "expand",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "vector",
-    "name": "shrink",
-    "params": null,
-    "returns": "",
-    "mutates": false
-   },
-   {
-    "recv": "vector",
+    "recv": "vector[T]",
     "name": "unitVec",
-    "params": null,
-    "returns": "",
+    "params": [],
+    "returns": "vector[float]",
     "mutates": false
    },
    {
-    "recv": "vector",
-    "name": "projectOnto",
-    "params": null,
-    "returns": "",
-    "mutates": false
+    "recv": "vector[T]",
+    "name": "vector_reversal",
+    "params": [],
+    "returns": "self",
+    "mutates": true
    },
    {
-    "recv": "vector",
+    "recv": "vector[int]",
+    "name": "expand",
+    "params": [
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "vector[T]",
+    "name": "shrink",
+    "params": [
+     "int"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "vector[int]",
     "name": "dot",
-    "params": null,
-    "returns": "",
+    "params": [
+     "vector[int]"
+    ],
+    "returns": "int",
     "mutates": false
    },
    {
-    "recv": "vector",
+    "recv": "vector[T]",
+    "name": "dot",
+    "params": [
+     "vector[U]"
+    ],
+    "returns": "float",
+    "mutates": false
+   },
+   {
+    "recv": "vector[int]",
     "name": "cross",
-    "params": null,
-    "returns": "",
+    "params": [
+     "vector[int]"
+    ],
+    "returns": "float | vector[int]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "cross",
+    "params": [
+     "vector[U]"
+    ],
+    "returns": "float | vector[float]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "projectOnto",
+    "params": [
+     "vector[U]"
+    ],
+    "returns": "vector[float]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "All_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "Any_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "None_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "One_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "find",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "T | None",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "select",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "vector[T]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "reject",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "vector[T]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "partition",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[vector[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "map",
+    "params": [
+     "function[(T) -> int]"
+    ],
+    "returns": "vector[int]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "map",
+    "params": [
+     "function[(T) -> float]"
+    ],
+    "returns": "vector[float]",
+    "mutates": false
+   },
+   {
+    "recv": "vector[T]",
+    "name": "map",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "list[U]",
     "mutates": false
    }
   ]
- }
+ },
+ "keyword_docs": {
+  "let": "Declare a variable: `let x = 1`, `let x: int = 1`, `let const x = 1`.",
+  "define": "Define a function or class: `define function f(): {...}`, `define class C: {...}`.",
+  "function": "Used after `define`, `define lambda` and in the type `function[(A) -> R]`.",
+  "class": "Class definition and the type `class[T]` (a class value).",
+  "inherits": "Name the parent class: `define class B: inherits A: {...}`.",
+  "const": "Constant binding: `let const x`, parameter `const p`, narrowing `as const v`.",
+  "is": "Type test: `x is int`, `x is C as v` narrows x inside the block (also `is not`).",
+  "as": "Bind a narrowed value: `if x is C as v:`; `as @v` reference, `as $v` copy, `as const v`, `as @const v`.",
+  "in": "Membership, and the loop `for x in items`.",
+  "skip": "Skip iterations of the loop, then continue: `skip` (one), `skip n`; a negative count goes back.",
+  "switch": "`switch x: { case a then do: {...} default do: {...} }`.",
+  "lambda": "`define lambda function(x) -> T: {...}`: an anonymous function (with a capture list `<<...>>` for closures).",
+  "cached": "Cache the results of a function by its arguments.",
+  "omit": "Leave an element or argument out.",
+  "delete": "Delete a variable or field (not allowed in strict mode).",
+  "throw": "`throw ValueError, \"message\"`.",
+  "catch": "`catch ValueError as e do: {...}`.",
+  "assert": "`assert condition, \"message\"`.",
+  "import": "`import Module`, `import a, b from Module`, `import * from Module`, `import \"file.ymm\"`.",
+  "xor": "Logical exclusive or (also `nand`, `nor`, `nxor`).",
+  "self": "The object inside a method.",
+  "obj": "The class inside a method: its class fields.",
+  "super": "The parent class: `super(args)` in a constructor, `super.method()`.",
+  "None": "The empty value, and the type of it."
+ },
+ "types": [
+  {
+   "name": "int",
+   "doc": "64-bit integer; a result that leaves 64 bits becomes a bigint (`--int-overflow` changes the rule for native code).",
+   "generic": false
+  },
+  {
+   "name": "float",
+   "doc": "64-bit floating point number.",
+   "generic": false
+  },
+  {
+   "name": "str",
+   "doc": "Text.",
+   "generic": false
+  },
+  {
+   "name": "string",
+   "doc": "Text (the same type as `str`).",
+   "generic": false
+  },
+  {
+   "name": "bool",
+   "doc": "`true` or `false`.",
+   "generic": false
+  },
+  {
+   "name": "bigint",
+   "doc": "Integer of any size.",
+   "generic": false
+  },
+  {
+   "name": "list",
+   "doc": "`list[T]`: ordered, mutable.",
+   "generic": true
+  },
+  {
+   "name": "dict",
+   "doc": "`dict[K, V]`: key to value map.",
+   "generic": true
+  },
+  {
+   "name": "set",
+   "doc": "`set[T]`: unique values.",
+   "generic": true
+  },
+  {
+   "name": "tuple",
+   "doc": "`tuple[A, B]` or `tuple[T, ...]`: fixed sequence; tuples compare by their first element.",
+   "generic": true
+  },
+  {
+   "name": "vector",
+   "doc": "Numeric vector `<1, 2, 3>`.",
+   "generic": false
+  },
+  {
+   "name": "range",
+   "doc": "A range of integers: `a..b` (without b), `a...b` (with b).",
+   "generic": false
+  },
+  {
+   "name": "bytes",
+   "doc": "Packed bytes: `b\"ab\"`, `bytes(...)`.",
+   "generic": false
+  },
+  {
+   "name": "int8",
+   "doc": "Fixed-width signed 8-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `i8`.",
+   "generic": false
+  },
+  {
+   "name": "int16",
+   "doc": "Fixed-width signed 16-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `i16`.",
+   "generic": false
+  },
+  {
+   "name": "int32",
+   "doc": "Fixed-width signed 32-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `i32`.",
+   "generic": false
+  },
+  {
+   "name": "int64",
+   "doc": "Fixed-width signed 64-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `i64`.",
+   "generic": false
+  },
+  {
+   "name": "uint8",
+   "doc": "Fixed-width unsigned 8-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `u8`.",
+   "generic": false
+  },
+  {
+   "name": "uint16",
+   "doc": "Fixed-width unsigned 16-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `u16`.",
+   "generic": false
+  },
+  {
+   "name": "uint32",
+   "doc": "Fixed-width unsigned 32-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `u32`.",
+   "generic": false
+  },
+  {
+   "name": "uint64",
+   "doc": "Fixed-width unsigned 64-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `u64`.",
+   "generic": false
+  },
+  {
+   "name": "byte",
+   "doc": "An unsigned 8-bit integer (the same as `uint8`).",
+   "generic": false
+  },
+  {
+   "name": "float32",
+   "doc": "Single precision float. Literal suffix `f32`.",
+   "generic": false
+  },
+  {
+   "name": "float64",
+   "doc": "Double precision float (the same as `float`). Literal suffix `f64`.",
+   "generic": false
+  },
+  {
+   "name": "any",
+   "doc": "Any value (strict mode: no static type).",
+   "generic": false
+  },
+  {
+   "name": "None",
+   "doc": "The type of `None`; `T | None` makes T optional.",
+   "generic": false
+  },
+  {
+   "name": "class",
+   "doc": "`class[T]`: a class value; bare `class` is any class.",
+   "generic": true
+  },
+  {
+   "name": "object",
+   "doc": "`object()`: an instance of any class; narrow it with `is C as v` before using members.",
+   "generic": false
+  },
+  {
+   "name": "function",
+   "doc": "`function[(A, B) -> R]`: a function value.",
+   "generic": true
+  },
+  {
+   "name": "NoType",
+   "doc": "Any value (the dynamic mode default).",
+   "generic": false
+  }
+ ],
+ "dunders": [
+  {
+   "name": "__function_names__",
+   "kind": "reflection",
+   "doc": "Method names grouped by access level."
+  },
+  {
+   "name": "__variable_names__",
+   "kind": "reflection",
+   "doc": "Variable names grouped by access level."
+  },
+  {
+   "name": "__variable_pairs__",
+   "kind": "reflection",
+   "doc": "Variable pairs grouped by access level."
+  },
+  {
+   "name": "__parents__",
+   "kind": "reflection",
+   "doc": "The direct parent classes."
+  },
+  {
+   "name": "__class_name__",
+   "kind": "reflection",
+   "doc": "The name of the class, as a string."
+  },
+  {
+   "name": "__mro__",
+   "kind": "reflection",
+   "doc": "The method resolution order: the class and its ancestors."
+  },
+  {
+   "name": "__var_count__",
+   "kind": "reflection",
+   "doc": "Number of variables."
+  },
+  {
+   "name": "__var_names__",
+   "kind": "reflection",
+   "doc": "Names of the variables (fields) of the object or class, as a const list."
+  },
+  {
+   "name": "__ordered_var_names__",
+   "kind": "reflection",
+   "doc": "Names of the variables in declaration order."
+  },
+  {
+   "name": "__ordered_var_pairs__",
+   "kind": "reflection",
+   "doc": "Pairs (name, value) in declaration order."
+  },
+  {
+   "name": "__var_values__",
+   "kind": "reflection",
+   "doc": "Values of the variables."
+  },
+  {
+   "name": "__var_pairs__",
+   "kind": "reflection",
+   "doc": "Pairs (name, value) of the variables."
+  },
+  {
+   "name": "__var_reverse_pairs__",
+   "kind": "reflection",
+   "doc": "Pairs (value, name) of the variables."
+  },
+  {
+   "name": "__function_count__",
+   "kind": "reflection",
+   "doc": "Number of methods."
+  },
+  {
+   "name": "__all_count__",
+   "kind": "reflection",
+   "doc": "Number of variables and methods."
+  },
+  {
+   "name": "__all_names__",
+   "kind": "reflection",
+   "doc": "Names of all variables and methods."
+  },
+  {
+   "name": "__super__",
+   "kind": "reflection",
+   "doc": "The parent class (lexical: the class where the method is written)."
+  },
+  {
+   "name": "__construct__",
+   "kind": "hook",
+   "doc": "Constructor, run by `Class(args)`."
+  },
+  {
+   "name": "__destruct__",
+   "kind": "hook",
+   "doc": "Destructor, run when the last reference goes away (at scope exit)."
+  },
+  {
+   "name": "__copy__",
+   "kind": "hook",
+   "doc": "Run on every copying binding (`$x`, `let y = x` for values)."
+  },
+  {
+   "name": "__clone__",
+   "kind": "hook",
+   "doc": "Make a clone of the object."
+  },
+  {
+   "name": "__ref__",
+   "kind": "hook",
+   "doc": "Run when a reference is taken."
+  },
+  {
+   "name": "__display__",
+   "kind": "hook",
+   "doc": "String shown by `print`."
+  },
+  {
+   "name": "__inspect__",
+   "kind": "hook",
+   "doc": "String shown for the object inside a container."
+  },
+  {
+   "name": "__plus__",
+   "kind": "hook",
+   "doc": "Operator `+`."
+  },
+  {
+   "name": "__r_plus__",
+   "kind": "hook",
+   "doc": "Right-hand operator `+` (the left operand has no hook)."
+  },
+  {
+   "name": "__minus__",
+   "kind": "hook",
+   "doc": "Operator `-`."
+  },
+  {
+   "name": "__r_minus__",
+   "kind": "hook",
+   "doc": "Right-hand operator `-` (the left operand has no hook)."
+  },
+  {
+   "name": "__times__",
+   "kind": "hook",
+   "doc": "Operator `*`."
+  },
+  {
+   "name": "__r_times__",
+   "kind": "hook",
+   "doc": "Right-hand operator `*` (the left operand has no hook)."
+  },
+  {
+   "name": "__divide__",
+   "kind": "hook",
+   "doc": "Operator `/`."
+  },
+  {
+   "name": "__r_divide__",
+   "kind": "hook",
+   "doc": "Right-hand operator `/` (the left operand has no hook)."
+  },
+  {
+   "name": "__int_divide__",
+   "kind": "hook",
+   "doc": "Operator `//`."
+  },
+  {
+   "name": "__r_int_divide__",
+   "kind": "hook",
+   "doc": "Right-hand operator `//` (the left operand has no hook)."
+  },
+  {
+   "name": "__power__",
+   "kind": "hook",
+   "doc": "Operator `**`."
+  },
+  {
+   "name": "__r_power__",
+   "kind": "hook",
+   "doc": "Right-hand operator `**` (the left operand has no hook)."
+  },
+  {
+   "name": "__modulo__",
+   "kind": "hook",
+   "doc": "Operator `%`."
+  },
+  {
+   "name": "__r_modulo__",
+   "kind": "hook",
+   "doc": "Right-hand operator `%` (the left operand has no hook)."
+  },
+  {
+   "name": "__plus_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `+=`."
+  },
+  {
+   "name": "__minus_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `-=`."
+  },
+  {
+   "name": "__times_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `*=`."
+  },
+  {
+   "name": "__divide_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `/=`."
+  },
+  {
+   "name": "__int_divide_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `//=`."
+  },
+  {
+   "name": "__power_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `**=`."
+  },
+  {
+   "name": "__modulo_eq__",
+   "kind": "hook",
+   "doc": "Compound assignment `%=`."
+  },
+  {
+   "name": "__negative__",
+   "kind": "hook",
+   "doc": "Unary minus."
+  },
+  {
+   "name": "__increment__",
+   "kind": "hook",
+   "doc": "`++`."
+  },
+  {
+   "name": "__decrement__",
+   "kind": "hook",
+   "doc": "`--`."
+  },
+  {
+   "name": "__invert__",
+   "kind": "hook",
+   "doc": "Unary `!!` (bitwise not)."
+  },
+  {
+   "name": "__xor__",
+   "kind": "hook",
+   "doc": "Operator `xor`."
+  },
+  {
+   "name": "__r_xor__",
+   "kind": "hook",
+   "doc": "Right-hand operator `xor` (the left operand has no hook)."
+  },
+  {
+   "name": "__nand__",
+   "kind": "hook",
+   "doc": "Operator `nand`."
+  },
+  {
+   "name": "__r_nand__",
+   "kind": "hook",
+   "doc": "Right-hand operator `nand` (the left operand has no hook)."
+  },
+  {
+   "name": "__nor__",
+   "kind": "hook",
+   "doc": "Operator `nor`."
+  },
+  {
+   "name": "__r_nor__",
+   "kind": "hook",
+   "doc": "Right-hand operator `nor` (the left operand has no hook)."
+  },
+  {
+   "name": "__nxor__",
+   "kind": "hook",
+   "doc": "Operator `nxor`."
+  },
+  {
+   "name": "__r_nxor__",
+   "kind": "hook",
+   "doc": "Right-hand operator `nxor` (the left operand has no hook)."
+  },
+  {
+   "name": "__bit_and__",
+   "kind": "hook",
+   "doc": "Operator `&&`."
+  },
+  {
+   "name": "__r_bit_and__",
+   "kind": "hook",
+   "doc": "Right-hand operator `&&` (the left operand has no hook)."
+  },
+  {
+   "name": "__bit_or__",
+   "kind": "hook",
+   "doc": "Operator `||`."
+  },
+  {
+   "name": "__r_bit_or__",
+   "kind": "hook",
+   "doc": "Right-hand operator `||` (the left operand has no hook)."
+  },
+  {
+   "name": "__bit_xor__",
+   "kind": "hook",
+   "doc": "Operator `^^`."
+  },
+  {
+   "name": "__r_bit_xor__",
+   "kind": "hook",
+   "doc": "Right-hand operator `^^` (the left operand has no hook)."
+  },
+  {
+   "name": "__bit_shl__",
+   "kind": "hook",
+   "doc": "Operator `<<`."
+  },
+  {
+   "name": "__r_bit_shl__",
+   "kind": "hook",
+   "doc": "Right-hand operator `<<` (the left operand has no hook)."
+  },
+  {
+   "name": "__bit_shr__",
+   "kind": "hook",
+   "doc": "Operator `>>`."
+  },
+  {
+   "name": "__r_bit_shr__",
+   "kind": "hook",
+   "doc": "Right-hand operator `>>` (the left operand has no hook)."
+  },
+  {
+   "name": "__equals__",
+   "kind": "hook",
+   "doc": "`==` (truthiness of the object unless defined)."
+  },
+  {
+   "name": "__differs__",
+   "kind": "hook",
+   "doc": "`!=`."
+  },
+  {
+   "name": "__identical__",
+   "kind": "hook",
+   "doc": "`===`."
+  },
+  {
+   "name": "__distinct__",
+   "kind": "hook",
+   "doc": "`!==`."
+  },
+  {
+   "name": "__less__",
+   "kind": "hook",
+   "doc": "`<`."
+  },
+  {
+   "name": "__less_eq__",
+   "kind": "hook",
+   "doc": "`<=`."
+  },
+  {
+   "name": "__greater__",
+   "kind": "hook",
+   "doc": "`>`."
+  },
+  {
+   "name": "__greater_eq__",
+   "kind": "hook",
+   "doc": "`>=`."
+  },
+  {
+   "name": "__count__",
+   "kind": "hook",
+   "doc": "`length(obj)`."
+  },
+  {
+   "name": "__at__",
+   "kind": "hook",
+   "doc": "Read `obj[i]`."
+  },
+  {
+   "name": "__put__",
+   "kind": "hook",
+   "doc": "Write `obj[i] = v`."
+  },
+  {
+   "name": "__call__",
+   "kind": "hook",
+   "doc": "Make the object callable: `obj(args)`."
+  },
+  {
+   "name": "__has__",
+   "kind": "hook",
+   "doc": "`x in obj`."
+  },
+  {
+   "name": "__lacks__",
+   "kind": "hook",
+   "doc": "`x is not in obj`."
+  },
+  {
+   "name": "__traverse__",
+   "kind": "hook",
+   "doc": "Start of iteration in `for x in obj`."
+  },
+  {
+   "name": "__advance__",
+   "kind": "hook",
+   "doc": "Next step of iteration."
+  },
+  {
+   "name": "__to_int__",
+   "kind": "hook",
+   "doc": "Conversion: `int(obj)`."
+  },
+  {
+   "name": "__to_float__",
+   "kind": "hook",
+   "doc": "Conversion: `float(obj)`."
+  },
+  {
+   "name": "__to_string__",
+   "kind": "hook",
+   "doc": "Conversion: `string(obj)`."
+  },
+  {
+   "name": "__to_bool__",
+   "kind": "hook",
+   "doc": "Conversion: `bool(obj)`."
+  },
+  {
+   "name": "__to_list__",
+   "kind": "hook",
+   "doc": "Conversion: `list(obj)`."
+  },
+  {
+   "name": "__to_set__",
+   "kind": "hook",
+   "doc": "Conversion: `set(obj)`."
+  },
+  {
+   "name": "__to_dict__",
+   "kind": "hook",
+   "doc": "Conversion: `dict(obj)`."
+  },
+  {
+   "name": "__to_tuple__",
+   "kind": "hook",
+   "doc": "Conversion: `tuple(obj)`."
+  },
+  {
+   "name": "__to_vector__",
+   "kind": "hook",
+   "doc": "Conversion: `vector(obj)`."
+  },
+  {
+   "name": "__to_range__",
+   "kind": "hook",
+   "doc": "Conversion: `range(obj)`."
+  }
+ ],
+ "directives": [
+  {
+   "name": "if",
+   "doc": "`<<if>> condition`: keep the next block only if the condition holds (literals, macros and -D values); close with `<<endif>>`."
+  },
+  {
+   "name": "elif",
+   "doc": "`<<elif>> condition`: another branch of `<<if>>`."
+  },
+  {
+   "name": "else",
+   "doc": "`<<else>>`: the last branch of `<<if>>`."
+  },
+  {
+   "name": "endif",
+   "doc": "Close `<<if>>`."
+  },
+  {
+   "name": "ifdef",
+   "doc": "`<<ifdef>> NAME`: keep the next block if NAME is a macro or a -D value; close with `<<endifdef>>`."
+  },
+  {
+   "name": "ifndef",
+   "doc": "`<<ifndef>> NAME`: keep the next block if NAME is not defined."
+  },
+  {
+   "name": "endifdef",
+   "doc": "Close `<<ifdef>>` or `<<ifndef>>`."
+  },
+  {
+   "name": "import",
+   "doc": "`<<import>> \"file.ymm\"`: paste the file here, once per program (relative to this file)."
+  },
+  {
+   "name": "engrave",
+   "doc": "`<<engrave>> \"file\" as \"name\"`: embed the file as the constant `name` (a `const list[byte]`)."
+  },
+  {
+   "name": "replace",
+   "doc": "`<<replace>> \"text\" with \"other\"`: textual macro for the rest of the program."
+  }
+ ],
+ "codes": [
+  {
+   "code": "E0001",
+   "name": "Error",
+   "doc": "the root of every error"
+  },
+  {
+   "code": "E0002",
+   "name": "InternalError",
+   "doc": "a bug inside ymm itself"
+  },
+  {
+   "code": "E0003",
+   "name": "ControlFlowError",
+   "doc": "break/continue/return used where it cannot apply"
+  },
+  {
+   "code": "E0004",
+   "name": "ReturnSignal",
+   "doc": "internal: carries a return value"
+  },
+  {
+   "code": "E0005",
+   "name": "BreakSignal",
+   "doc": "internal: carries a break"
+  },
+  {
+   "code": "E0006",
+   "name": "ContinueSignal",
+   "doc": "internal: carries a continue"
+  },
+  {
+   "code": "E0007",
+   "name": "ParseError",
+   "doc": "the source text could not be read as a program"
+  },
+  {
+   "code": "E0008",
+   "name": "SyntaxError",
+   "doc": "the program breaks a grammar rule"
+  },
+  {
+   "code": "E0009",
+   "name": "IndentationError",
+   "doc": "inconsistent indentation"
+  },
+  {
+   "code": "E0010",
+   "name": "UnexpectedTokenError",
+   "doc": "a token appeared where it cannot"
+  },
+  {
+   "code": "E0011",
+   "name": "UnterminatedLiteralError",
+   "doc": "a string or comment was never closed"
+  },
+  {
+   "code": "E0012",
+   "name": "RuntimeError",
+   "doc": "something went wrong while the program ran"
+  },
+  {
+   "code": "E0013",
+   "name": "NameError",
+   "doc": "a name is not defined"
+  },
+  {
+   "code": "E0014",
+   "name": "UnboundLocalError",
+   "doc": "a local was read before it was given a value"
+  },
+  {
+   "code": "E0015",
+   "name": "AttributeError",
+   "doc": "an object has no such field or method"
+  },
+  {
+   "code": "E0016",
+   "name": "AccessError",
+   "doc": "a private or protected member was used from outside"
+  },
+  {
+   "code": "E0017",
+   "name": "TypeError",
+   "doc": "a value has the wrong type for the operation"
+  },
+  {
+   "code": "E0018",
+   "name": "NotCallableError",
+   "doc": "a value that is not a function was called"
+  },
+  {
+   "code": "E0019",
+   "name": "ArgumentError",
+   "doc": "a function was called with the wrong arguments"
+  },
+  {
+   "code": "E0020",
+   "name": "MissingArgumentError",
+   "doc": "a required argument was not passed"
+  },
+  {
+   "code": "E0021",
+   "name": "TooManyArgumentsError",
+   "doc": "more arguments than parameters were passed"
+  },
+  {
+   "code": "E0022",
+   "name": "UnknownArgumentError",
+   "doc": "a keyword argument names no parameter"
+  },
+  {
+   "code": "E0023",
+   "name": "ValueError",
+   "doc": "a value has the right type but an invalid content"
+  },
+  {
+   "code": "E0024",
+   "name": "EmptyContainerError",
+   "doc": "an operation needs a non-empty container"
+  },
+  {
+   "code": "E0025",
+   "name": "FormatError",
+   "doc": "a format string or format spec is malformed"
+  },
+  {
+   "code": "E0026",
+   "name": "EncodingError",
+   "doc": "text could not be encoded or decoded"
+  },
+  {
+   "code": "E0027",
+   "name": "ConstError",
+   "doc": "a const value was changed"
+  },
+  {
+   "code": "E0028",
+   "name": "MutationError",
+   "doc": "a container was changed while it could not be"
+  },
+  {
+   "code": "E0029",
+   "name": "OwnershipError",
+   "doc": "a value was used after its owner gave it up"
+  },
+  {
+   "code": "E0030",
+   "name": "LookupError",
+   "doc": "a key or index does not exist"
+  },
+  {
+   "code": "E0031",
+   "name": "IndexError",
+   "doc": "an index is out of range"
+  },
+  {
+   "code": "E0032",
+   "name": "KeyError",
+   "doc": "a key is not in the dictionary"
+  },
+  {
+   "code": "E0033",
+   "name": "RangeError",
+   "doc": "a number is outside the allowed range"
+  },
+  {
+   "code": "E0034",
+   "name": "AssertionError",
+   "doc": "an assert failed"
+  },
+  {
+   "code": "E0035",
+   "name": "RecursionError",
+   "doc": "the call stack grew too deep"
+  },
+  {
+   "code": "E0036",
+   "name": "ReferenceError",
+   "doc": "a reference cannot be used"
+  },
+  {
+   "code": "E0037",
+   "name": "NullReferenceError",
+   "doc": "a null reference was dereferenced"
+  },
+  {
+   "code": "E0038",
+   "name": "NotImplementedError",
+   "doc": "a feature or method is not implemented"
+  },
+  {
+   "code": "E0039",
+   "name": "InvalidStateError",
+   "doc": "an object is not in a state that allows the call"
+  },
+  {
+   "code": "E0040",
+   "name": "ImportError",
+   "doc": "a module could not be imported"
+  },
+  {
+   "code": "E0041",
+   "name": "ModuleNotFoundError",
+   "doc": "no module with that name or path exists"
+  },
+  {
+   "code": "E0042",
+   "name": "CircularImportError",
+   "doc": "modules import each other in a cycle"
+  },
+  {
+   "code": "E0043",
+   "name": "InvalidImportError",
+   "doc": "an import statement names something that is not there"
+  },
+  {
+   "code": "E0044",
+   "name": "IOError",
+   "doc": "reading or writing outside the program failed"
+  },
+  {
+   "code": "E0045",
+   "name": "FileNotFoundError",
+   "doc": "a file does not exist"
+  },
+  {
+   "code": "E0046",
+   "name": "PermissionError",
+   "doc": "the program may not access a file"
+  },
+  {
+   "code": "E0047",
+   "name": "EOFError",
+   "doc": "input ended early"
+  },
+  {
+   "code": "E0048",
+   "name": "FileClosedError",
+   "doc": "a closed file was used"
+  },
+  {
+   "code": "E0049",
+   "name": "MathError",
+   "doc": "an arithmetic operation failed"
+  },
+  {
+   "code": "E0050",
+   "name": "DivisionByZeroError",
+   "doc": "a number was divided by zero"
+  },
+  {
+   "code": "E0051",
+   "name": "OverflowError",
+   "doc": "a result is too large to represent"
+  },
+  {
+   "code": "E0052",
+   "name": "UnderflowError",
+   "doc": "a result is too small to represent"
+  },
+  {
+   "code": "E0053",
+   "name": "DomainError",
+   "doc": "a math function got an argument outside its domain"
+  },
+  {
+   "code": "E0054",
+   "name": "CastError",
+   "doc": "a value cannot be converted to the requested type"
+  },
+  {
+   "code": "E0055",
+   "name": "IteratorError",
+   "doc": "iteration failed or ended"
+  },
+  {
+   "code": "E0056",
+   "name": "TimeoutError",
+   "doc": "an operation took too long"
+  },
+  {
+   "code": "E0057",
+   "name": "MemoryError",
+   "doc": "memory ran out"
+  },
+  {
+   "code": "E0058",
+   "name": "SystemError",
+   "doc": "the operating system reported a failure"
+  },
+  {
+   "code": "E0059",
+   "name": "OSError",
+   "doc": "an operating system call failed"
+  },
+  {
+   "code": "E0060",
+   "name": "EnvironmentError",
+   "doc": "an environment variable is missing or invalid"
+  },
+  {
+   "code": "E0061",
+   "name": "SignalError",
+   "doc": "the process received a signal"
+  },
+  {
+   "code": "E0062",
+   "name": "Warning",
+   "doc": "not an error: something looks wrong"
+  },
+  {
+   "code": "E0063",
+   "name": "DeprecationWarning",
+   "doc": "a feature is going away"
+  },
+  {
+   "code": "E0064",
+   "name": "RuntimeWarning",
+   "doc": "suspicious behaviour at run time"
+  },
+  {
+   "code": "E0065",
+   "name": "ImportWarning",
+   "doc": "suspicious import"
+  },
+  {
+   "code": "W0001",
+   "name": "unused-variable",
+   "doc": "a variable is declared but never read"
+  },
+  {
+   "code": "W0002",
+   "name": "undefined-name",
+   "doc": "a name is used that nothing defines"
+  },
+  {
+   "code": "W0003",
+   "name": "shadowed-builtin",
+   "doc": "a declaration hides a built-in function or class"
+  },
+  {
+   "code": "W0004",
+   "name": "redeclared-variable",
+   "doc": "a second `let` for the same name in one scope"
+  },
+  {
+   "code": "W0005",
+   "name": "self-comparison",
+   "doc": "a variable is compared with itself"
+  },
+  {
+   "code": "W0006",
+   "name": "self-assignment",
+   "doc": "a variable, field or element is assigned to itself"
+  },
+  {
+   "code": "W0007",
+   "name": "use-before-definition",
+   "doc": "a top-level initialiser calls a function defined further down"
+  },
+  {
+   "code": "W0008",
+   "name": "unreachable-code",
+   "doc": "code after return, throw, break or continue"
+  },
+  {
+   "code": "W0009",
+   "name": "constant-condition",
+   "doc": "a condition that is always true or always false"
+  },
+  {
+   "code": "W0010",
+   "name": "switch-without-exit",
+   "doc": "a switch body that neither leaves the switch nor changes its value"
+  },
+  {
+   "code": "W0011",
+   "name": "duplicate-definition",
+   "doc": "one function or class defined twice"
+  },
+  {
+   "code": "W0012",
+   "name": "missing-main",
+   "doc": "the program has no main() function"
+  },
+  {
+   "code": "W0013",
+   "name": "unknown-error-type",
+   "doc": "a catch names something that is not an error type"
+  },
+  {
+   "code": "W0014",
+   "name": "unreachable-catch",
+   "doc": "a catch that an earlier catch already covers"
+  },
+  {
+   "code": "W0015",
+   "name": "empty-catch",
+   "doc": "a catch with an empty body hides errors"
+  },
+  {
+   "code": "W0016",
+   "name": "useless-expression",
+   "doc": "an expression statement with no effect"
+  },
+  {
+   "code": "W0017",
+   "name": "duplicate-case",
+   "doc": "two cases of one switch have the same value"
+  },
+  {
+   "code": "W0018",
+   "name": "truthiness-comparison",
+   "doc": "`==` or `!=` against a literal compares truthiness, not values"
+  },
+  {
+   "code": "W0019",
+   "name": "bitwise-on-conditions",
+   "doc": "`&&` or `||` (bitwise) used between conditions"
+  },
+  {
+   "code": "W0020",
+   "name": "chained-comparison",
+   "doc": "`a < b < c` compares the result of `a < b` with c"
+  },
+  {
+   "code": "W0021",
+   "name": "float-comparison",
+   "doc": "exact equality against a float literal"
+  },
+  {
+   "code": "W0022",
+   "name": "inplace-result",
+   "doc": "the result of an in-place method is stored, but the receiver changed too"
+  },
+  {
+   "code": "W0023",
+   "name": "unused-result",
+   "doc": "the value of a call that only computes a value is thrown away"
+  },
+  {
+   "code": "W0024",
+   "name": "unused-parameter",
+   "doc": "a function parameter is never read"
+  },
+  {
+   "code": "W0025",
+   "name": "unused-import",
+   "doc": "an imported module or name is never used"
+  },
+  {
+   "code": "W0026",
+   "name": "shadowed-variable",
+   "doc": "a `let` in an inner block hides a variable of an outer block"
+  },
+  {
+   "code": "W0027",
+   "name": "empty-block",
+   "doc": "an if, loop or function with an empty body"
+  },
+  {
+   "code": "W0028",
+   "name": "duplicate-condition",
+   "doc": "the same condition appears twice in one if/elif chain"
+  },
+  {
+   "code": "W0029",
+   "name": "duplicate-key",
+   "doc": "a dict or set literal lists the same key twice"
+  },
+  {
+   "code": "W0030",
+   "name": "division-by-zero",
+   "doc": "division or modulo by a literal zero"
+  },
+  {
+   "code": "W0031",
+   "name": "redundant-bool-comparison",
+   "doc": "comparing with `true` or `false` adds nothing"
+  },
+  {
+   "code": "W0032",
+   "name": "constant-assert",
+   "doc": "an assert whose condition is a literal that is always true"
+  },
+  {
+   "code": "W0033",
+   "name": "inconsistent-return",
+   "doc": "some returns give a value and some do not"
+  },
+  {
+   "code": "W0034",
+   "name": "return-in-finally",
+   "doc": "a return inside finally swallows any pending error"
+  },
+  {
+   "code": "W0035",
+   "name": "infinite-loop",
+   "doc": "a `while true` loop that nothing can leave"
+  },
+  {
+   "code": "W0036",
+   "name": "argument-count",
+   "doc": "a call passes a number of arguments no definition accepts"
+  },
+  {
+   "code": "W0037",
+   "name": "useless-fstring",
+   "doc": "an f-string without any `{...}` field"
+  },
+  {
+   "code": "W0038",
+   "name": "missing-super-call",
+   "doc": "a constructor of a subclass never calls super()"
+  },
+  {
+   "code": "W0039",
+   "name": "const-reassignment",
+   "doc": "a `let const` name is assigned again"
+  },
+  {
+   "code": "W0040",
+   "name": "loop-variable-reassigned",
+   "doc": "the loop variable of a for-each is overwritten in the body"
+  },
+  {
+   "code": "W0041",
+   "name": "identical-branches",
+   "doc": "both branches of a ternary are the same expression"
+  },
+  {
+   "code": "W0042",
+   "name": "negative-step-range",
+   "doc": "a literal range whose bounds make it empty"
+  },
+  {
+   "code": "W0043",
+   "name": "nested-function-clash",
+   "doc": "a nested function has the name of a global function"
+  },
+  {
+   "code": "W0044",
+   "name": "never-changed",
+   "doc": "a variable, parameter, loop variable or `as` binding that is only read could be const"
+  },
+  {
+   "code": "W0045",
+   "name": "removed-file-name",
+   "doc": "a PascalCase FileStream name (Open, SafeOpen, Read, Write, ...) that was renamed to snake_case"
+  },
+  {
+   "code": "W0046",
+   "name": "unmutated-ref-capture",
+   "doc": "a `<<@a>>` capture that the closure never changes: write `<<@const a>>`"
+  },
+  {
+   "code": "S0001",
+   "name": "untyped-declaration",
+   "doc": "a `let` that neither fixes its type with `:=` nor writes one"
+  },
+  {
+   "code": "S0002",
+   "name": "untyped-field",
+   "doc": "a class field declared without a type"
+  },
+  {
+   "code": "S0003",
+   "name": "untyped-global",
+   "doc": "a top-level `let` without a type"
+  },
+  {
+   "code": "S0004",
+   "name": "untyped-parameter",
+   "doc": "a function, method or lambda parameter without a written type"
+  },
+  {
+   "code": "S0005",
+   "name": "missing-return-type",
+   "doc": "a function, method or lambda without `-> T`"
+  },
+  {
+   "code": "S0006",
+   "name": "notype-written",
+   "doc": "`NoType` written as a type: it means any value"
+  },
+  {
+   "code": "S0007",
+   "name": "bare-collection-type",
+   "doc": "`list`, `dict`, `set`, `tuple` or `vector` without element types"
+  },
+  {
+   "code": "S0008",
+   "name": "field-outside-constructor",
+   "doc": "`let self.x` in a method that is not the constructor"
+  },
+  {
+   "code": "S0009",
+   "name": "undeclared-field-assignment",
+   "doc": "an assignment that would add a field the class does not declare"
+  },
+  {
+   "code": "S0010",
+   "name": "method-assignment",
+   "doc": "an assignment that would replace a method of a class"
+  },
+  {
+   "code": "S0011",
+   "name": "delete-variable",
+   "doc": "`delete x` on a plain variable"
+  },
+  {
+   "code": "S0012",
+   "name": "delete-field",
+   "doc": "`delete obj.field`"
+  },
+  {
+   "code": "S0013",
+   "name": "cpp-compile",
+   "doc": "`cppCompile`: its result has no static type"
+  },
+  {
+   "code": "S0014",
+   "name": "unknown-mode",
+   "doc": "`#mode=` followed by a mode that does not exist"
+  },
+  {
+   "code": "S0015",
+   "name": "duplicate-mode-pragma",
+   "doc": "`#mode` written twice"
+  },
+  {
+   "code": "S0016",
+   "name": "misplaced-mode-pragma",
+   "doc": "`#mode` after code"
+  },
+  {
+   "code": "S0017",
+   "name": "type-mismatch",
+   "doc": "a value whose static type does not fit where it is stored, passed or returned"
+  },
+  {
+   "code": "S0018",
+   "name": "unknown-name",
+   "doc": "a name that is not a variable, function, class, import or built-in"
+  },
+  {
+   "code": "S0019",
+   "name": "bad-call",
+   "doc": "a call with the wrong number of arguments, an unknown or repeated parameter name, or a bad `*`/`**`"
+  },
+  {
+   "code": "S0020",
+   "name": "no-such-member",
+   "doc": "a field or method the static class (or built-in type) does not have"
+  },
+  {
+   "code": "S0021",
+   "name": "access-violation",
+   "doc": "a use of a #private or #protected member from where it is not allowed"
+  },
+  {
+   "code": "S0022",
+   "name": "operator-type",
+   "doc": "an operator applied to operand types that cannot work"
+  },
+  {
+   "code": "S0023",
+   "name": "cannot-infer-type",
+   "doc": "a value whose type cannot be fixed from the code"
+  },
+  {
+   "code": "S0024",
+   "name": "possibly-none",
+   "doc": "a use of `T | None` where a `T` is needed"
+  },
+  {
+   "code": "S0025",
+   "name": "missing-return-value",
+   "doc": "a return that does not match the declared result, or a path with no return"
+  },
+  {
+   "code": "S0026",
+   "name": "const-write",
+   "doc": "a write to a const name, field or parameter"
+  },
+  {
+   "code": "S0027",
+   "name": "no-signature",
+   "doc": "a built-in or library function that strict mode cannot type yet"
+  },
+  {
+   "code": "S0028",
+   "name": "overload-resolution",
+   "doc": "a call that matches no overload, or several equally well"
+  },
+  {
+   "code": "S0029",
+   "name": "bad-throw",
+   "doc": "a throw of something that is not an error"
+  },
+  {
+   "code": "S0030",
+   "name": "interop-import",
+   "doc": "an import from a file that is not a strict module"
+  },
+  {
+   "code": "S0031",
+   "name": "unsupported-in-strict",
+   "doc": "a language feature strict files do not have"
+  },
+  {
+   "code": "S0032",
+   "name": "bad-subscript",
+   "doc": "an index, slice, unpack or loop over a type that does not allow it"
+  },
+  {
+   "code": "S0033",
+   "name": "not-callable",
+   "doc": "a call of a value that is not a function"
+  },
+  {
+   "code": "S0034",
+   "name": "duplicate-overload",
+   "doc": "two definitions with the same name and the same parameter types"
+  },
+  {
+   "code": "S0035",
+   "name": "unsafe-narrowing",
+   "doc": "a type test narrows a name that something else can change (a global, a reference parameter, a name with `@x` taken)"
+  },
+  {
+   "code": "S0036",
+   "name": "narrow-alias",
+   "doc": "an `as @n` reference into a union that something could change to another alternative"
+  },
+  {
+   "code": "S0037",
+   "name": "capture-unknown",
+   "doc": "a closure capture list (`function<<a, b>>`) that names a variable which is not visible where the function is made"
+  },
+  {
+   "code": "S0038",
+   "name": "capture-name",
+   "doc": "a closure capture list that names a parameter of the same function"
+  },
+  {
+   "code": "S0039",
+   "name": "instance-method-on-class",
+   "doc": "an instance method (its body uses `self`) called on the class itself, with no object"
+  },
+  {
+   "code": "S0040",
+   "name": "override-result",
+   "doc": "a method that overrides another with a different result type (no covariance)"
+  },
+  {
+   "code": "S0041",
+   "name": "unnarrowed-object",
+   "doc": "a field or method of an `object()` value that was not narrowed to a class first"
+  }
+ ]
 }
