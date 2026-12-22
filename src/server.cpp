@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 #ifndef YMM_LSP_VERSION
-#define YMM_LSP_VERSION "0.2.0"
+#define YMM_LSP_VERSION "0.3.0"
 #endif
 
 namespace ymm {
@@ -656,7 +656,9 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 	if (prev >= 0 && d.code[prev].is("#") && d.code[prev].end == ws) {
 		out.push_back(item("mode=strict", KKeyword, "pragma", "Strict mode: every variable, field, parameter and result gets a written type; the compiler checks them."));
 		out.push_back(item("mode=dynamic", KKeyword, "pragma", "Dynamic mode (the default)."));
-		for (const char *sct : {"public:", "private:", "protected:"}) out.push_back(item(sct, KKeyword, "class section"));
+		out.push_back(item("module", KKeyword, "pragma", "`#module [name]`: this file is a module, imported and never run (no `main` needed). Top-level `#public:` / `#private:` sections follow."));
+		out.push_back(item("constraint", KKeyword, "pragma", "`#constraint Name = has __plus__, __minus__`: a named constraint for type parameters, `[T: Name]`."));
+		for (const char *sct : {"public:", "private:", "protected:"}) out.push_back(item(sct, KKeyword, d.isModule ? "section (class, or top level of a #module file)" : "class section"));
 		return out;
 	}
 	// `is T as @v`: what may follow `as`
@@ -784,7 +786,7 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 		const Doc *w = path.empty() ? nullptr : loadFile(path);
 		if (!w) continue;
 		for (auto &sy : w->syms) {
-			if (sy.owner >= 0 || !(sy.kind == SymKind::Function || sy.kind == SymKind::Class || sy.kind == SymKind::Variable)) continue;
+			if (sy.owner >= 0 || sy.isPrivate || !(sy.kind == SymKind::Function || sy.kind == SymKind::Class || sy.kind == SymKind::Variable)) continue;
 			if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), sy.name) == im.names.end()) continue;
 			if (sy.kind == SymKind::Function) add(callItem(sy.name, KFunction, sy.detail, "from " + im.module, symCallable(sy)));
 			else add(item(sy.name, sy.kind == SymKind::Class ? KClass : KVariable, sy.detail, "from " + im.module));
@@ -872,6 +874,11 @@ json Server::hover(const Doc &d, int line, int col16) {
 		if (tk.text == "mode" && idx >= 1 && d.code[idx - 1].is("#") && d.code[idx - 1].end == tk.offset) {
 			t = Target(); t.kind = Target::KeywordT; t.name = "mode"; t.text = "#mode=strict";
 			t.doc = "File mode pragma, before any code. `#mode=strict` makes the compiler check types: every variable, field, parameter and result gets a written type; `#mode=dynamic` is the default.";
+		}
+		if ((tk.text == "module" || tk.text == "constraint") && idx >= 1 && d.code[idx - 1].is("#") && d.code[idx - 1].end == tk.offset) {
+			t = Target(); t.kind = Target::KeywordT; t.name = tk.text; t.text = "#" + tk.text;
+			t.doc = tk.text == "module" ? "Module pragma, in the head of the file: `#module [name]`. The file is imported (`import f from \"m.ymm\"`), never run, so it needs no `main`. Names after a top-level `#private:` line are hidden from importers (`#public:` shows them again); a module imports only its public names (ModuleError otherwise)."
+			                            : "Named constraint: `#constraint Num = has __plus__, __minus__` then `define function f[T: Num](...)`. Checked at every instantiation (S0047 names the missing method).";
 		}
 		if (tk.text.size() > 4 && tk.text.compare(0, 2, "__") == 0)
 			if (const DunderInfo *du = lib_.dunder(tk.text); du && (t.kind == Target::None || t.kind == Target::KeywordT)) {
@@ -1022,7 +1029,7 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 			const Doc *w = path.empty() ? nullptr : loadFile(path);
 			if (!w) continue;
 			for (auto &sy : w->syms)
-				if (sy.owner < 0 && sy.kind == SymKind::Function && sy.name == d.code[open - 1].text) { found = &sy; fd = w; break; }
+				if (sy.owner < 0 && !sy.isPrivate && sy.kind == SymKind::Function && sy.name == d.code[open - 1].text) { found = &sy; fd = w; break; }
 		}
 		if (!found || !fd) return nullptr;
 		Callable fc = symCallable(*found);
@@ -1216,6 +1223,20 @@ json Server::foldingRanges(const Doc &d) {
 			range(a, t.line - 1, nullptr);
 		}
 	}
+	if (d.isModule && !d.code.empty()) { // top-level `#public:` / `#private:` sections run to the next tag or the end of the file
+		int depth = 0, start = -1;
+		for (size_t i = 0; i < d.code.size(); i++) {
+			auto &t = d.code[i];
+			if (t.is("{")) depth++;
+			else if (t.is("}")) depth--;
+			else if (depth == 0 && t.is("#") && i + 2 < d.code.size() && d.code[i + 2].is(":") &&
+			         (d.code[i + 1].is("public") || d.code[i + 1].is("private") || d.code[i + 1].is("protected"))) {
+				if (start >= 0) range(start, t.line - 1, nullptr);
+				start = t.line;
+			}
+		}
+		if (start >= 0) range(start, d.code.back().endLine, nullptr);
+	}
 	int runA = -1, runB = -1, impA = -1, impB = -1;
 	for (auto &t : d.all) {
 		if (t.kind != Tok::Comment) continue;
@@ -1291,7 +1312,7 @@ json Server::definition(const Doc &d, int line, int col16) {
 			const Doc *w = path.empty() ? nullptr : loadFile(path);
 			if (!w) continue;
 			for (auto &s : w->syms)
-				if (s.owner < 0 && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable))
+				if (s.owner < 0 && !s.isPrivate && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable))
 					return loc(*w, s.line, s.col, s.endCol, w->uri);
 		}
 	}

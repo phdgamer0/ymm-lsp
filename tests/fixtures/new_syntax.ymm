@@ -1,0 +1,45 @@
+#mode=strict
+~ Generics, concurrency, native containers, FFI and the newer library modules.
+import Collections
+import Json
+
+#constraint Num = int | float
+
+define function biggest[T: has __less__](const a: T, const b: T) -> T: {
+   if a < b: { return b }
+   return a
+}
+
+define class Pair2[K, V = int]: {
+   #public:
+      define function __construct__(k: K, v: V) -> object: { let self.key: K = k  let self.value: V = v }
+   #protected:
+   #private:
+}
+
+extern "m" | "libm.so.6": {
+   define function cos(x: c_double) -> c_double
+}
+
+define function work(const n: int) -> int: { return n * n }
+
+define function total(@const xs: span[int]) -> int: {
+   let s: int = 0
+   for const x in xs do: { s += x }
+   return s
+}
+
+define function main() -> None: {
+   let a := spawn work(5) at low
+   let jobs := Channel[int](4)
+   jobs.send(3)
+   jobs.close()
+   select: {
+      when jobs.recv() as job: { println("job", job) }
+      after 2.5: { println("idle") }
+   }
+   let const arr: stack_array[int, 3] = [1, 2, 3]
+   let d := Collections.Deque[int]()
+   d.push_back(1)
+   println(a.join(), biggest(2, 3), total(@arr), length(d), Json.stringify(Json.parse("[1]")), cos(0.0))
+}

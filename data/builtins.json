@@ -49,7 +49,10 @@
   "None",
   "self",
   "super",
-  "obj"
+  "obj",
+  "spawn",
+  "select",
+  "extern"
  ],
  "functions": [
   {
@@ -769,36 +772,36 @@
      "params": [
       {
        "name": "a",
-       "type": "int()",
+       "type": "int()|bigint()",
        "optional": false
       },
       {
        "name": "b",
-       "type": "int()",
+       "type": "int()|bigint()",
        "optional": false
       }
      ],
-     "returns": "int()",
+     "returns": "int()|bigint()",
      "doc": "Greatest common divisor of a and b (always >= 0).",
-     "sig": "int() Gcd(a: int(), b: int())"
+     "sig": "int()|bigint() Gcd(a: int()|bigint(), b: int()|bigint())"
     },
     {
      "name": "Lcm",
      "params": [
       {
        "name": "a",
-       "type": "int()",
+       "type": "int()|bigint()",
        "optional": false
       },
       {
        "name": "b",
-       "type": "int()",
+       "type": "int()|bigint()",
        "optional": false
       }
      ],
-     "returns": "int()",
+     "returns": "int()|bigint()",
      "doc": "Least common multiple (0 if either is 0).",
-     "sig": "int() Lcm(a: int(), b: int())"
+     "sig": "int()|bigint() Lcm(a: int()|bigint(), b: int()|bigint())"
     },
     {
      "name": "Factorial",
@@ -1095,6 +1098,61 @@
      "type": "float",
      "doc": "NAN = nan (not a number)"
     }
+   ],
+   "signatures": [
+    "@Math.Abs(int) -> int",
+    "@Math.Abs(float) -> float",
+    "@Math.Abs(bigint) -> bigint",
+    "@Math.Floor(num) -> int",
+    "@Math.Ceil(num) -> int",
+    "@Math.Trunc(num) -> int",
+    "@Math.Sqrt(num) -> float",
+    "@Math.Cbrt(num) -> float",
+    "@Math.Sgn(num) -> int",
+    "@Math.Sign(num) -> int",
+    "@Math.RadToDeg(num) -> float",
+    "@Math.DegToRad(num) -> float",
+    "@Math.MapRange(num, num, num, num, num) -> float",
+    "@Math.Sin(num) -> float",
+    "@Math.Cos(num) -> float",
+    "@Math.Tan(num) -> float",
+    "@Math.Sinh(num) -> float",
+    "@Math.Cosh(num) -> float",
+    "@Math.Tanh(num) -> float",
+    "@Math.Arcsin(num) -> float",
+    "@Math.Arccos(num) -> float",
+    "@Math.Arctan(num) -> float",
+    "@Math.Atan2(num, num) -> float",
+    "@Math.Log(num) -> float",
+    "@Math.Log2(num) -> float",
+    "@Math.Log10(num) -> float",
+    "@Math.Exp(num) -> float",
+    "@Math.Hypot(num, num) -> float",
+    "@Math.Lerp(num, num, num) -> float",
+    "@Math.Isqrt(int) -> int",
+    "@Math.Gcd(int, int) -> int",
+    "@Math.Gcd(bigint, bigint) -> bigint",
+    "@Math.Lcm(int, int) -> int",
+    "@Math.Lcm(bigint, bigint) -> bigint",
+    "@Math.Factorial(int) -> int",
+    "@Math.IsPrime(int) -> bool",
+    "@Math.Fib(int) -> int",
+    "@Math.Comb(int, int) -> int",
+    "@Math.Perm(int, int) -> int",
+    "@Math.Clamp(int, int, int) -> int",
+    "@Math.Clamp(float, float, float) -> float",
+    "@Math.Mean(iter[num]) -> float",
+    "@Math.Median(iter[num]) -> float",
+    "@Math.Variance(iter[num]) -> float",
+    "@Math.StdDev(iter[num]) -> float",
+    "@Math.Product(iter[int]) -> int",
+    "@Math.Product(iter[float]) -> float",
+    "@Math.ConvertToBase(str, int, int) -> str",
+    "@Math.Arcsinh(num) -> float",
+    "@Math.Arccosh(num) -> float",
+    "@Math.Arctanh(num) -> float",
+    "@Math.RoundToPower(int, num) -> int | float",
+    "@Math.RoundToPower(float, num) -> float"
    ]
   },
   {
@@ -1365,7 +1423,32 @@
      "sig": "string() Exec(command: string())"
     }
    ],
-   "values": []
+   "values": [],
+   "signatures": [
+    "@Os.Exists(str, str) -> bool",
+    "@Os.Exists(str) -> bool",
+    "@Os.IsDir(str) -> bool",
+    "@Os.IsFile(str) -> bool",
+    "@Os.FileSize(str) -> int",
+    "@Os.Cwd() -> str",
+    "@Os.ListNames(str) -> list[str]",
+    "@Os.Walk(str) -> list[str]",
+    "@Os.Glob(str) -> list[str]",
+    "@Os.MTime(str) -> float",
+    "@Os.Make(str, str) -> None",
+    "@Os.Remove(str, bool?) -> None",
+    "@Os.MkDir(str) -> None",
+    "@Os.RmDir(str, bool?) -> None",
+    "@Os.Cd(str) -> None",
+    "@Os.Rename(str, str) -> None",
+    "@Os.Env(str) -> str | None",
+    "@Os.SetEnv(str, str) -> None",
+    "@Os.Copy(str, str) -> None",
+    "@Os.Direct(str, str) -> int",
+    "@Os.Console(str) -> int",
+    "@Os.Exec(str) -> str",
+    "@Os.Run(str) -> tuple[str, str, int]"
+   ]
   },
   {
    "module": "Random",
@@ -1423,7 +1506,183 @@
      "sig": "list()|tuple()|set()|string() Sample(container: list()|tuple()|set()|range()|string(), k: int())"
     }
    ],
-   "values": []
+   "values": [],
+   "signatures": [
+    "@Random.RandFloat() -> float",
+    "@Random.RandChoice(iter[T]) -> T",
+    "@Random.Sample(set[T], int) -> set[T]",
+    "@Random.Sample(str, int) -> str",
+    "@Random.Sample(tuple[T, ...], int) -> tuple[T, ...]",
+    "@Random.Sample(iter[T], int) -> list[T]",
+    "@Random.Seed(int) -> None",
+    "@Random.Shuffle(list[T]) -> list[T]",
+    "@Random.Shuffle(str) -> str",
+    "@Random.Shuffle(tuple[T, ...]) -> tuple[T, ...]"
+   ],
+   "classes": [
+    {
+     "name": "Generator",
+     "doc": "Random.Generator(seed): a random number generator with its own state, apart from the global Random.Seed.",
+     "methods": [
+      {
+       "name": "mix",
+       "params": [
+        {
+         "name": "v",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "reseed",
+       "params": [
+        {
+         "name": "seed",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "rotl",
+       "params": [
+        {
+         "name": "x",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "k",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "next_u32",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "next_float",
+       "params": [],
+       "returns": "float",
+       "doc": ""
+      },
+      {
+       "name": "below",
+       "params": [
+        {
+         "name": "n",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "randint",
+       "params": [
+        {
+         "name": "lo",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "hi",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "uniform",
+       "params": [
+        {
+         "name": "lo",
+         "type": "float",
+         "optional": false
+        },
+        {
+         "name": "hi",
+         "type": "float",
+         "optional": false
+        }
+       ],
+       "returns": "float",
+       "doc": ""
+      },
+      {
+       "name": "permutation",
+       "params": [
+        {
+         "name": "n",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "list[int]",
+       "doc": ""
+      },
+      {
+       "name": "copy",
+       "params": [],
+       "returns": "Generator",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "seed_value",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "s0",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "s1",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "s2",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "s3",
+       "type": "int",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "Generator",
+      "params": [
+       {
+        "name": "seed",
+        "type": "int",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    }
+   ]
   },
   {
    "module": "Regex",
@@ -1507,7 +1766,21 @@
      "sig": "string() replace(pattern: string(), subject: string()|file(), replacement: string())"
     }
    ],
-   "values": []
+   "values": [],
+   "signatures": [
+    "@Regex.match(str, str | file) -> bool",
+    "@Regex.search(str, str | file) -> list[str]",
+    "@Regex.find_all(str, str | file) -> list[str]",
+    "@Regex.replace(str, str | file, str) -> str",
+    "@Regex.span(str, str | file, int?) -> list[int]",
+    "@Regex.spans(str, str | file) -> list[list[int]]",
+    "@Regex.find_iter(str, str | file) -> list[list[str]]",
+    "@Regex.named(str, str | file) -> dict[str, str]",
+    "@Regex.count(str, str | file) -> int",
+    "@Regex.split(str, str | file, int?) -> list[str]",
+    "@Regex.escape(str) -> str",
+    "@Regex.replace_with(str, str | file, function[(list[str]) -> str]) -> str"
+   ]
   },
   {
    "module": "Serial",
@@ -1616,7 +1889,33 @@
      "sig": "string() ReadKey()"
     }
    ],
-   "values": []
+   "values": [
+    {
+     "name": "stdin",
+     "type": "InStream",
+     "doc": "Standard input: `read_line()`, `read()`, `lines()`; `read_line` raises EOFError at the end."
+    },
+    {
+     "name": "stdout",
+     "type": "OutStream",
+     "doc": "Standard output: `write(str)`, `write_line(str?)`, `flush()`."
+    },
+    {
+     "name": "stderr",
+     "type": "OutStream",
+     "doc": "Standard error: `write(str)`, `write_line(str?)`, `flush()`."
+    }
+   ],
+   "signatures": [
+    "@System.Exit(int?) -> None",
+    "@System.Args() -> list[str]",
+    "@System.Argv() -> list[str]",
+    "@System.ProcessId() -> int",
+    "@System.Platform() -> str",
+    "@System.Color(str, str) -> str",
+    "@System.Beep(num, num) -> None",
+    "@System.ReadKey() -> str"
+   ]
   },
   {
    "module": "Time",
@@ -1679,9 +1978,521 @@
      "returns": "dict()",
      "doc": "Decomposes a Unix timestamp (seconds since epoch) into local-time calendar components and returns them as a dictionary.",
      "sig": "dict() Local(timestamp: float())"
+    },
+    {
+     "name": "date_from_days",
+     "params": [
+      {
+       "name": "days",
+       "type": "int",
+       "optional": false
+      }
+     ],
+     "returns": "Date",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "date_today",
+     "params": [],
+     "returns": "Date",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_from_micros",
+     "params": [
+      {
+       "name": "us",
+       "type": "int",
+       "optional": false
+      },
+      {
+       "name": "offset",
+       "type": "int",
+       "optional": true
+      }
+     ],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_at",
+     "params": [
+      {
+       "name": "secs",
+       "type": "float",
+       "optional": false
+      },
+      {
+       "name": "offset",
+       "type": "int",
+       "optional": true
+      }
+     ],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_now",
+     "params": [],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_parse",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      },
+      {
+       "name": "fmt",
+       "type": "str",
+       "optional": false
+      }
+     ],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_parse_iso",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      }
+     ],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_local_now",
+     "params": [],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
     }
    ],
-   "values": []
+   "values": [],
+   "signatures": [
+    "@Time.Sleep(num) -> None",
+    "@Time.Now() -> float",
+    "@Time.Clock() -> float",
+    "@Time.Format(num, str) -> str",
+    "@Time.Local(num) -> dict[str, int]",
+    "@Time.Parse(str, str) -> float",
+    "@Time.UtcOffset(num) -> int"
+   ],
+   "classes": [
+    {
+     "name": "Date",
+     "doc": "",
+     "methods": [
+      {
+       "name": "to_days",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "weekday",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "day_of_year",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "is_leap",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "plus_days",
+       "params": [
+        {
+         "name": "n",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "Date",
+       "doc": ""
+      },
+      {
+       "name": "plus_months",
+       "params": [
+        {
+         "name": "n",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "Date",
+       "doc": ""
+      },
+      {
+       "name": "iso",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "format",
+       "params": [
+        {
+         "name": "fmt",
+         "type": "str",
+         "optional": false
+        }
+       ],
+       "returns": "str",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "year",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "month",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "day",
+       "type": "int",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "Date",
+      "params": [
+       {
+        "name": "year",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "month",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "day",
+        "type": "int",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "DateTime",
+     "doc": "",
+     "methods": [
+      {
+       "name": "wall_micros",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "to_micros",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "utc_offset_minutes",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "utc_offset",
+       "params": [],
+       "returns": "TimeDelta",
+       "doc": ""
+      },
+      {
+       "name": "with_offset",
+       "params": [
+        {
+         "name": "minutes",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "DateTime",
+       "doc": ""
+      },
+      {
+       "name": "to_utc",
+       "params": [],
+       "returns": "DateTime",
+       "doc": ""
+      },
+      {
+       "name": "local",
+       "params": [],
+       "returns": "DateTime",
+       "doc": ""
+      },
+      {
+       "name": "to_epoch",
+       "params": [],
+       "returns": "float",
+       "doc": ""
+      },
+      {
+       "name": "date",
+       "params": [],
+       "returns": "Date",
+       "doc": ""
+      },
+      {
+       "name": "weekday",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "plus",
+       "params": [
+        {
+         "name": "d",
+         "type": "TimeDelta",
+         "optional": false
+        }
+       ],
+       "returns": "DateTime",
+       "doc": ""
+      },
+      {
+       "name": "iso",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "iso_offset",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "iso_local",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "format",
+       "params": [
+        {
+         "name": "fmt",
+         "type": "str",
+         "optional": false
+        }
+       ],
+       "returns": "str",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "year",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "month",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "day",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "hour",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "minute",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "second",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "micro",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "offset",
+       "type": "int",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "DateTime",
+      "params": [
+       {
+        "name": "year",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "month",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "day",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "hour",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "minute",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "second",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "micro",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "offset",
+        "type": "int",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "TimeDelta",
+     "doc": "",
+     "methods": [
+      {
+       "name": "total_micros",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "total_seconds",
+       "params": [],
+       "returns": "float",
+       "doc": ""
+      },
+      {
+       "name": "days_part",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "seconds_part",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "micros_part",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "abs",
+       "params": [],
+       "returns": "TimeDelta",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "us",
+       "type": "int",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "TimeDelta",
+      "params": [
+       {
+        "name": "days",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "hours",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "minutes",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "seconds",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "millis",
+        "type": "int",
+        "optional": true
+       },
+       {
+        "name": "micros",
+        "type": "int",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    }
+   ]
   },
   {
    "module": "Vector",
@@ -1718,6 +2529,1154 @@
     }
    ],
    "values": []
+  },
+  {
+   "module": "Process",
+   "doc": "Run other programs without a shell: `Process.run(args)`, `Process.which(name)`, `Process.start(args)` for a child that runs on.",
+   "functions": [
+    {
+     "name": "start",
+     "params": [
+      {
+       "name": "args",
+       "type": "list[str]",
+       "optional": false
+      },
+      {
+       "name": "cwd",
+       "type": "str",
+       "optional": true
+      },
+      {
+       "name": "env",
+       "type": "list[str]",
+       "optional": true
+      }
+     ],
+     "returns": "Child",
+     "doc": "",
+     "sig": ""
+    }
+   ],
+   "values": [],
+   "signatures": [
+    "@Process.run(list[str], str?, str?, num?, list[str]?) -> tuple[str, str, int]",
+    "@Process.which(str) -> str | None"
+   ],
+   "classes": [
+    {
+     "name": "Child",
+     "doc": "Process.Child and Process.start(args, cwd = \"\", env = []): a program that runs while the y-- program goes on (no shell; args[0] is searched on PATH; POSIX, and Windows through CreateProcess: untested until CI).",
+     "methods": [
+      {
+       "name": "pid",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "poll",
+       "params": [],
+       "returns": "int | None",
+       "doc": ""
+      },
+      {
+       "name": "is_running",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "wait",
+       "params": [
+        {
+         "name": "timeout",
+         "type": "float",
+         "optional": true
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "kill",
+       "params": [
+        {
+         "name": "signal",
+         "type": "int",
+         "optional": true
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "write",
+       "params": [
+        {
+         "name": "text",
+         "type": "str",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "close_stdin",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "read",
+       "params": [
+        {
+         "name": "block",
+         "type": "bool",
+         "optional": true
+        }
+       ],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "read_err",
+       "params": [
+        {
+         "name": "block",
+         "type": "bool",
+         "optional": true
+        }
+       ],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "has_output",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "read_line",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "finish",
+       "params": [],
+       "returns": "tuple[str, str, int]",
+       "doc": ""
+      },
+      {
+       "name": "close",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "handle",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "freed",
+       "type": "bool",
+       "doc": ""
+      },
+      {
+       "name": "pending",
+       "type": "str",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "Child",
+      "params": [
+       {
+        "name": "args",
+        "type": "list[str]",
+        "optional": false
+       },
+       {
+        "name": "cwd",
+        "type": "str",
+        "optional": true
+       },
+       {
+        "name": "env",
+        "type": "list[str]",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    }
+   ]
+  },
+  {
+   "module": "Hash",
+   "doc": "Hashes of text and files: `sha256`, `sha1`, `md5` (hex), `crc32`, `fast`, `sha256_file`, `md5_file`.",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Hash.sha256(str) -> str",
+    "@Hash.sha1(str) -> str",
+    "@Hash.md5(str) -> str",
+    "@Hash.fast(str) -> int",
+    "@Hash.crc32(str) -> int",
+    "@Hash.sha256_file(str) -> str",
+    "@Hash.md5_file(str) -> str"
+   ]
+  },
+  {
+   "module": "Encoding",
+   "doc": "Text encodings: base64 (also URL safe), hex, URL percent encoding. `ValueError` on bad input.",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Encoding.base64_encode(str, bool?) -> str",
+    "@Encoding.base64_decode(str) -> str",
+    "@Encoding.hex_encode(str) -> str",
+    "@Encoding.hex_decode(str) -> str",
+    "@Encoding.url_encode(str) -> str",
+    "@Encoding.url_decode(str) -> str"
+   ]
+  },
+  {
+   "module": "Csv",
+   "doc": "Comma separated values: `parse(text, sep)` gives rows of cells, `stringify(rows, sep)` writes them.",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Csv.parse(str, str?) -> list[list[str]]",
+    "@Csv.stringify(list[list[str]], str?) -> str"
+   ]
+  },
+  {
+   "module": "Json",
+   "doc": "JSON text: `parse(str)` gives a json value, `stringify(value, indent)` writes it.",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Json.parse(str) -> json",
+    "@Json.stringify(json, int?) -> str"
+   ]
+  },
+  {
+   "module": "Itertools",
+   "doc": "Combinatorics and sequence helpers: `chain product zip_longest combinations permutations windows group_runs`.",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Itertools.chain(list[list[T]]) -> list[T]",
+    "@Itertools.product(list[T], list[U]) -> list[tuple[T, U]]",
+    "@Itertools.zip_longest(list[T], list[T], T) -> list[tuple[T, T]]",
+    "@Itertools.combinations(list[T], int) -> list[list[T]]",
+    "@Itertools.permutations(list[T], int?) -> list[list[T]]",
+    "@Itertools.windows(list[T], int) -> list[list[T]]",
+    "@Itertools.group_runs(list[T]) -> list[list[T]]"
+   ]
+  },
+  {
+   "module": "Collections",
+   "doc": "Counters, bisection and the classes Deque, DefaultDict, OrderedMap, CappedList, BitSet, FixedArray (docs/collections-2.md).",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Collections.counter(list[T]) -> dict[T, int]",
+    "@Collections.most_common(dict[T, int], int?) -> list[tuple[T, int]]",
+    "@Collections.bisect_left(list[T], T) -> int",
+    "@Collections.bisect_right(list[T], T) -> int"
+   ],
+   "classes": [
+    {
+     "name": "Deque",
+     "doc": "Collections.Deque[T]: a double-ended queue.",
+     "methods": [
+      {
+       "name": "is_empty",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "is_full",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "push_back",
+       "params": [
+        {
+         "name": "x",
+         "type": "T",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "push_front",
+       "params": [
+        {
+         "name": "x",
+         "type": "T",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "pop_front",
+       "params": [],
+       "returns": "T",
+       "doc": ""
+      },
+      {
+       "name": "pop_back",
+       "params": [],
+       "returns": "T",
+       "doc": ""
+      },
+      {
+       "name": "peek_front",
+       "params": [],
+       "returns": "T",
+       "doc": ""
+      },
+      {
+       "name": "peek_back",
+       "params": [],
+       "returns": "T",
+       "doc": ""
+      },
+      {
+       "name": "extend",
+       "params": [
+        {
+         "name": "xs",
+         "type": "list[T]",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "clear",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "rotate",
+       "params": [
+        {
+         "name": "n",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "to_list",
+       "params": [],
+       "returns": "list[T]",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "maxlen",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "front",
+       "type": "list[T]",
+       "doc": ""
+      },
+      {
+       "name": "back",
+       "type": "list[T]",
+       "doc": ""
+      },
+      {
+       "name": "fh",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "bh",
+       "type": "int",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "Deque",
+      "params": [
+       {
+        "name": "maxlen",
+        "type": "int",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "DefaultDict",
+     "doc": "Collections.DefaultDict[K, V]: a dict that makes the value of a missing key with a factory function: d[k] on a missing key stores factory() under k and returns it (the dict is changed by a read, as in Python's defaultdict).",
+     "methods": [
+      {
+       "name": "get",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        },
+        {
+         "name": "fallback",
+         "type": "V",
+         "optional": false
+        }
+       ],
+       "returns": "V",
+       "doc": ""
+      },
+      {
+       "name": "remove",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "V",
+       "doc": ""
+      },
+      {
+       "name": "clear",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "keys",
+       "params": [],
+       "returns": "list[K]",
+       "doc": ""
+      },
+      {
+       "name": "values",
+       "params": [],
+       "returns": "list[V]",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "factory",
+       "type": "function[() -> V]",
+       "doc": ""
+      },
+      {
+       "name": "ks",
+       "type": "list[K]",
+       "doc": ""
+      },
+      {
+       "name": "vs",
+       "type": "list[V]",
+       "doc": ""
+      },
+      {
+       "name": "pos",
+       "type": "dict[K, int]",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "DefaultDict",
+      "params": [
+       {
+        "name": "factory",
+        "type": "function[(",
+        "optional": false
+       }
+      ],
+      "returns": "V]) -> object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "OrderedMap",
+     "doc": "Collections.OrderedMap[K, V]: a map sorted by key (C++ std::map).",
+     "methods": [
+      {
+       "name": "less",
+       "params": [
+        {
+         "name": "a",
+         "type": "K",
+         "optional": false
+        },
+        {
+         "name": "b",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "lower_index",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "get",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        },
+        {
+         "name": "fallback",
+         "type": "V",
+         "optional": false
+        }
+       ],
+       "returns": "V",
+       "doc": ""
+      },
+      {
+       "name": "remove",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "V",
+       "doc": ""
+      },
+      {
+       "name": "clear",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "keys",
+       "params": [],
+       "returns": "list[K]",
+       "doc": ""
+      },
+      {
+       "name": "values",
+       "params": [],
+       "returns": "list[V]",
+       "doc": ""
+      },
+      {
+       "name": "items",
+       "params": [],
+       "returns": "list[tuple[K, V]]",
+       "doc": ""
+      },
+      {
+       "name": "first_key",
+       "params": [],
+       "returns": "K",
+       "doc": ""
+      },
+      {
+       "name": "last_key",
+       "params": [],
+       "returns": "K",
+       "doc": ""
+      },
+      {
+       "name": "pop_first",
+       "params": [],
+       "returns": "tuple[K, V]",
+       "doc": ""
+      },
+      {
+       "name": "pop_last",
+       "params": [],
+       "returns": "tuple[K, V]",
+       "doc": ""
+      },
+      {
+       "name": "has_lower_bound",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "lower_bound",
+       "params": [
+        {
+         "name": "k",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "K",
+       "doc": ""
+      },
+      {
+       "name": "range",
+       "params": [
+        {
+         "name": "lo",
+         "type": "K",
+         "optional": false
+        },
+        {
+         "name": "hi",
+         "type": "K",
+         "optional": false
+        }
+       ],
+       "returns": "list[tuple[K, V]]",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "ks",
+       "type": "list[K]",
+       "doc": ""
+      },
+      {
+       "name": "vs",
+       "type": "list[V]",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "OrderedMap",
+      "params": [],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "CappedList",
+     "doc": "Collections.CappedList[T]: a list with a fixed capacity (Rust ArrayVec, C++ static_vector).",
+     "methods": [
+      {
+       "name": "capacity",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "is_full",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "is_empty",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "append",
+       "params": [
+        {
+         "name": "x",
+         "type": "T",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "extend",
+       "params": [
+        {
+         "name": "xs",
+         "type": "list[T]",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "insert",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "x",
+         "type": "T",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "pop",
+       "params": [],
+       "returns": "T",
+       "doc": ""
+      },
+      {
+       "name": "pop_at",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "T",
+       "doc": ""
+      },
+      {
+       "name": "clear",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "to_list",
+       "params": [],
+       "returns": "list[T]",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "cap",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "items",
+       "type": "list[T]",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "CappedList",
+      "params": [
+       {
+        "name": "capacity",
+        "type": "int",
+        "optional": false
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "BitSet",
+     "doc": "Collections.BitSet(n): n bits (n >= 1), all zero at first, packed 32 to a word.",
+     "methods": [
+      {
+       "name": "size",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "blank",
+       "params": [],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "check",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "set",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "reset",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "flip",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "flip_all",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "trim",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "count",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "any",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "none",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "all",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "copy",
+       "params": [],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "same_size",
+       "params": [
+        {
+         "name": "o",
+         "type": "BitSet",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "intersect",
+       "params": [
+        {
+         "name": "o",
+         "type": "BitSet",
+         "optional": false
+        }
+       ],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "union_with",
+       "params": [
+        {
+         "name": "o",
+         "type": "BitSet",
+         "optional": false
+        }
+       ],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "xor_with",
+       "params": [
+        {
+         "name": "o",
+         "type": "BitSet",
+         "optional": false
+        }
+       ],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "shift_left",
+       "params": [
+        {
+         "name": "k",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "shift_right",
+       "params": [
+        {
+         "name": "k",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "BitSet",
+       "doc": ""
+      },
+      {
+       "name": "to_int",
+       "params": [],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "set_int",
+       "params": [
+        {
+         "name": "v",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "to_uint64",
+       "params": [],
+       "returns": "uint64",
+       "doc": ""
+      },
+      {
+       "name": "from_uint64",
+       "params": [
+        {
+         "name": "v",
+         "type": "uint64",
+         "optional": false
+        }
+       ],
+       "returns": "BitSet",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "n",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "words",
+       "type": "list[int]",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "BitSet",
+      "params": [
+       {
+        "name": "n",
+        "type": "int",
+        "optional": false
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "FixedArray",
+     "doc": "Collections.FixedArray[T](n, fill): an array of exactly n elements (n >= 1) that cannot grow or shrink.",
+     "methods": [
+      {
+       "name": "copy",
+       "params": [],
+       "returns": "FixedArray[T]",
+       "doc": ""
+      },
+      {
+       "name": "check",
+       "params": [
+        {
+         "name": "i",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "fill",
+       "params": [
+        {
+         "name": "x",
+         "type": "T",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "set_all",
+       "params": [
+        {
+         "name": "xs",
+         "type": "list[T]",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "reverse",
+       "params": [],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "to_list",
+       "params": [],
+       "returns": "list[T]",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "FixedArray",
+      "params": [
+       {
+        "name": "n",
+        "type": "int",
+        "optional": false
+       },
+       {
+        "name": "fill",
+        "type": "T",
+        "optional": false
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    }
+   ]
+  },
+  {
+   "module": "Ffi",
+   "doc": "Raw memory, callbacks and errno for `extern` blocks (docs/ffi.md): `alloc free read_bytes write_bytes cstr errno strerror callback sizeof null`.",
+   "functions": [],
+   "values": [],
+   "signatures": [
+    "@Ffi.alloc(int) -> ptr",
+    "@Ffi.free(ptr) -> None",
+    "@Ffi.offset(ptr, int) -> ptr",
+    "@Ffi.sizeof(str) -> uint64",
+    "@Ffi.read_bytes(ptr, int) -> bytes",
+    "@Ffi.write_bytes(ptr, int, bytes) -> None",
+    "@Ffi.cstr(ptr) -> str",
+    "@Ffi.errno() -> int32",
+    "@Ffi.strerror(int) -> str",
+    "@Ffi.read_int8(ptr, int) -> int8",
+    "@Ffi.write_int8(ptr, int, int8) -> None",
+    "@Ffi.read_int16(ptr, int) -> int16",
+    "@Ffi.write_int16(ptr, int, int16) -> None",
+    "@Ffi.read_int32(ptr, int) -> int32",
+    "@Ffi.write_int32(ptr, int, int32) -> None",
+    "@Ffi.read_int64(ptr, int) -> int64",
+    "@Ffi.write_int64(ptr, int, int64) -> None",
+    "@Ffi.read_uint8(ptr, int) -> uint8",
+    "@Ffi.write_uint8(ptr, int, uint8) -> None",
+    "@Ffi.read_uint16(ptr, int) -> uint16",
+    "@Ffi.write_uint16(ptr, int, uint16) -> None",
+    "@Ffi.read_uint32(ptr, int) -> uint32",
+    "@Ffi.write_uint32(ptr, int, uint32) -> None",
+    "@Ffi.read_uint64(ptr, int) -> uint64",
+    "@Ffi.write_uint64(ptr, int, uint64) -> None",
+    "@Ffi.read_float32(ptr, int) -> float32",
+    "@Ffi.write_float32(ptr, int, float32) -> None",
+    "@Ffi.read_float64(ptr, int) -> float64",
+    "@Ffi.write_float64(ptr, int, float64) -> None",
+    "@Ffi.read_ptr(ptr, int) -> ptr",
+    "@Ffi.write_ptr(ptr, int, ptr) -> None"
+   ]
   }
  ],
  "methods": {
@@ -1919,6 +3878,87 @@
    }
   ],
   "dict": [
+   {
+    "recv": "dict[K, V]",
+    "name": "select",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "reject",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "dict[K, V]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "partition",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "list[dict[K, V]]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "map",
+    "params": [
+     "function[(K) -> U]"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "find",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "K | None",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "All_Of",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "Any_Of",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "None_Of",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "dict[K, V]",
+    "name": "One_Of",
+    "params": [
+     "function[(K) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
    {
     "recv": "dict[K, V]",
     "name": "get",
@@ -4050,6 +6090,16 @@
    },
    {
     "recv": "list[T]",
+    "name": "reverse",
+    "params": [
+     "bool",
+     "function[(T) -> U]"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "list[T]",
     "name": "append",
     "params": [
      "T"
@@ -4754,6 +6804,87 @@
   "set": [
    {
     "recv": "set[T]",
+    "name": "select",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "reject",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "set[T]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "map",
+    "params": [
+     "function[(T) -> U]"
+    ],
+    "returns": "set[U]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "partition",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "list[set[T]]",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "find",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "T | None",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "All_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "Any_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "None_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
+    "name": "One_Of",
+    "params": [
+     "function[(T) -> bool]"
+    ],
+    "returns": "bool",
+    "mutates": false
+   },
+   {
+    "recv": "set[T]",
     "name": "add",
     "params": [
      "T"
@@ -5380,6 +7511,381 @@
    },
    {
     "recv": "str",
+    "name": "uppered",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "lowered",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "capitalized",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "casefolded",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "swapcased",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "titled",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "reversed",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "sorted",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "sorted",
+    "params": [
+     "bool"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "stripped",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "lstripped",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "rstripped",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "trimmed",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "trimmed_left",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "trimmed_right",
+    "params": [
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "centered",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "ljusted",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "rjusted",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "padded_left",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "padded_right",
+    "params": [
+     "int",
+     "str?"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "zfilled",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "replaced",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "replaced_first",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "replaced_last",
+    "params": [
+     "str",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "removed",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "removed_prefix",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "removed_suffix",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "inserted",
+    "params": [
+     "int",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "appended",
+    "params": [
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "indented",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "indented",
+    "params": [
+     "int",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "dedented",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "wrapped",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "truncated",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "truncated",
+    "params": [
+     "int",
+     "str"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "repeated",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "squeezed",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "snake_cased",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "kebab_cased",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "camel_cased",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "slugged",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "escaped",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "unescaped",
+    "params": [],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "resized",
+    "params": [
+     "int"
+    ],
+    "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
     "name": "count",
     "params": [
      "str"
@@ -5819,6 +8325,33 @@
      "function[(str) -> str]"
     ],
     "returns": "str",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "map",
+    "params": [
+     "function[(str) -> U]"
+    ],
+    "returns": "list[U]",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "find",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "str | None",
+    "mutates": false
+   },
+   {
+    "recv": "str",
+    "name": "partition",
+    "params": [
+     "function[(str) -> bool]"
+    ],
+    "returns": "list[str]",
     "mutates": false
    }
   ],
@@ -6685,7 +9218,13 @@
   "self": "The object inside a method.",
   "obj": "The class inside a method: its class fields.",
   "super": "The parent class: `super(args)` in a constructor, `super.method()`.",
-  "None": "The empty value, and the type of it."
+  "None": "The empty value, and the type of it.",
+  "spawn": "`spawn f(x)` starts a task and gives a `Task[R]`; `spawn<<caps>>: {...}` a task with a capture list; `spawn detached<<...>>: {...}` one that may outlive its scope; `... at low|normal|high` sets the priority (docs/concurrency.md).",
+  "select": "`select: { when ch.recv() as v: {...} when ch2.send(x): {...} after 2.5: {...} }` waits for the first ready channel operation; `else:` never waits.",
+  "extern": "`extern \"lib\" | \"alt\" [as M]: { define function f(x: c_int) -> c_int [errno] [as \"symbol\"] }` declares C functions; `extern struct Name: {...}` a C struct (docs/ffi.md).",
+  "has": "Constraint of a type parameter: `[T: has __plus__, __minus__]` needs those operator methods (docs/generics.md); `#constraint Num = has __plus__` names it.",
+  "when": "An arm of `select`: `when ch.recv() as v: {...}` or `when ch.send(x): {...}`.",
+  "after": "The timeout arm of `select`: `after 2.5: {...}` (seconds)."
  },
  "types": [
   {
@@ -6809,6 +9348,11 @@
    "generic": false
   },
   {
+   "name": "ptr",
+   "doc": "`ptr`, `ptr[T]`, `ptr | None`: an address from C. Compared with `===` and printed only; `Ffi.null` is NULL (docs/ffi.md).",
+   "generic": false
+  },
+  {
    "name": "any",
    "doc": "Any value (strict mode: no static type).",
    "generic": false
@@ -6837,6 +9381,141 @@
    "name": "NoType",
    "doc": "Any value (the dynamic mode default).",
    "generic": false
+  },
+  {
+   "name": "stack_array",
+   "doc": "`stack_array[T, N]`: N elements stored inline (T a number or bool), copied on assignment; N is a literal or a `let const` (strict files, docs/native-types.md).",
+   "generic": true
+  },
+  {
+   "name": "span",
+   "doc": "`span[T]`: a view of a list or stack_array; only as a parameter type, written `@xs: span[T]` or `@const xs: span[T]`.",
+   "generic": true
+  },
+  {
+   "name": "bitset",
+   "doc": "`bitset[N]`: N bits inline; `b[i]`, `&& || ^^ !! << >>`, `set reset flip count any all none`.",
+   "generic": true
+  },
+  {
+   "name": "ordered_map",
+   "doc": "`ordered_map[K, V]`: a map sorted by key (int, float or str keys); `first_key last_key lower_bound range pop_first`.",
+   "generic": true
+  },
+  {
+   "name": "owned_str",
+   "doc": "Result type of an `extern` function that returns a `char *` the caller frees: copied, then freed.",
+   "generic": false
+  },
+  {
+   "name": "callback",
+   "doc": "`callback(a: ptr) -> int32 [retained]`: a function pointer parameter of an `extern` function.",
+   "generic": false
+  },
+  {
+   "name": "c_char",
+   "doc": "C `char` (the c_* types are the platform sizes: c_char c_uchar c_short c_ushort c_int c_uint c_long c_ulong c_longlong c_ulonglong c_size c_ssize c_wchar c_float c_double).",
+   "generic": false
+  },
+  {
+   "name": "c_uchar",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_short",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_ushort",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_int",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_uint",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_long",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_ulong",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_longlong",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_ulonglong",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_size",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_ssize",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_wchar",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_float",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "c_double",
+   "doc": "C type of this platform (docs/ffi.md); used in `extern` signatures.",
+   "generic": false
+  },
+  {
+   "name": "Task",
+   "doc": "`Task[R]`: a started task. `join()`, `done()`, `cancel()`, `cancel_after(secs)`, `timed_out()`; `Task.each / map / fold` run a function over a list.",
+   "generic": true
+  },
+  {
+   "name": "Thread",
+   "doc": "`Thread[R]`: `Thread.start(f, x)`, an OS thread natively (a task in the VM); same methods as Task.",
+   "generic": true
+  },
+  {
+   "name": "Channel",
+   "doc": "`Channel[T](capacity)`: `send recv try_send try_recv close is_closed len capacity`; `for v in ch`; closed channel raises ClosedError.",
+   "generic": true
+  },
+  {
+   "name": "Mutex",
+   "doc": "`Mutex[T](value)`: `m.lock()` gives the guarded value until the scope ends; `try_lock()`.",
+   "generic": true
+  },
+  {
+   "name": "RwLock",
+   "doc": "`RwLock[T](value)`: `read()` (const view, many readers), `write()` (one writer), `try_read()`, `try_write()`.",
+   "generic": true
+  },
+  {
+   "name": "Atomic",
+   "doc": "`Atomic[T]` (int, int8..uint64, bool): `load store add sub exchange compare_exchange wrapping_add fetch_add`.",
+   "generic": true
   }
  ],
  "dunders": [
@@ -7675,6 +10354,61 @@
    "doc": "suspicious import"
   },
   {
+   "code": "E0066",
+   "name": "ClosedError",
+   "doc": "a channel was closed"
+  },
+  {
+   "code": "E0067",
+   "name": "TransferError",
+   "doc": "a value cannot cross a task boundary"
+  },
+  {
+   "code": "E0068",
+   "name": "DeadlockError",
+   "doc": "no task can ever run again"
+  },
+  {
+   "code": "E0069",
+   "name": "TaskFailedError",
+   "doc": "a task failed and its error could not cross"
+  },
+  {
+   "code": "E0070",
+   "name": "AggregateError",
+   "doc": "several tasks failed at one scope exit"
+  },
+  {
+   "code": "E0071",
+   "name": "CancelledError",
+   "doc": "the task was cancelled (not an Error: `catch Error` never sees it)"
+  },
+  {
+   "code": "E0072",
+   "name": "FFIError",
+   "doc": "a foreign function could not be declared, loaded or called"
+  },
+  {
+   "code": "E0073",
+   "name": "DeadlineError",
+   "doc": "a task was cancelled by its own `cancel_after` deadline"
+  },
+  {
+   "code": "E0074",
+   "name": "ModuleError",
+   "doc": "a `#module` file was run as a program, or a `#private:` name of a module was used"
+  },
+  {
+   "code": "E0075",
+   "name": "SocketError",
+   "doc": "a socket call failed (`e.code` is the system's errno, `e.message` its text)"
+  },
+  {
+   "code": "E0076",
+   "name": "ThreadAffinityError",
+   "doc": "a foreign function opened in one `Thread.start` thread was called from another"
+  },
+  {
    "code": "W0001",
    "name": "unused-variable",
    "doc": "a variable is declared but never read"
@@ -7905,6 +10639,21 @@
    "doc": "a `<<@a>>` capture that the closure never changes: write `<<@const a>>`"
   },
   {
+   "code": "W0047",
+   "name": "ffi-raw-pointer",
+   "doc": "a call of an extern function that takes or returns a raw `ptr` (or is variadic) outside a class method"
+  },
+  {
+   "code": "W0048",
+   "name": "dropped-mutation",
+   "doc": "a list, set or dict parameter that the function only changes: the caller's collection stays as it was (the parameter is a copy)"
+  },
+  {
+   "code": "W0049",
+   "name": "copied-task-items",
+   "doc": "the list, set or dict given to Task.each / map / fold holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict mode)"
+  },
+  {
    "code": "S0001",
    "name": "untyped-declaration",
    "doc": "a `let` that neither fixes its type with `:=` nor writes one"
@@ -8108,6 +10857,161 @@
    "code": "S0041",
    "name": "unnarrowed-object",
    "doc": "a field or method of an `object()` value that was not narrowed to a class first"
+  },
+  {
+   "code": "S0042",
+   "name": "generic-arity",
+   "doc": "a generic function or class written with the wrong number of type arguments, or a generic class named without any"
+  },
+  {
+   "code": "S0043",
+   "name": "generic-operation",
+   "doc": "an operation on a value of a type parameter `T` (`+`, `<`, a method, an index, a call): version 1 has no constraints"
+  },
+  {
+   "code": "S0044",
+   "name": "generic-conflict",
+   "doc": "the arguments of a call to a generic function give different types to one type parameter"
+  },
+  {
+   "code": "S0045",
+   "name": "generic-narrow",
+   "doc": "a type test on a value whose type is a type parameter that generics cannot narrow (a collection, a fixed-width type, a downcast to a subclass)"
+  },
+  {
+   "code": "S0046",
+   "name": "generic-unsupported",
+   "doc": "a generic form generics do not have (an overload of a generic that the VM could not tell apart, a generic class defined twice, a nested generic function, a generic imported from a module that needs a name its importer lacks, a generic function used as a value without type arguments)"
+  },
+  {
+   "code": "S0047",
+   "name": "generic-bound",
+   "doc": "a type argument that breaks the constraint of a type parameter (`[T: int | float]`, `[T: Shape]`)"
+  },
+  {
+   "code": "S0048",
+   "name": "transfer-reference",
+   "doc": "an `@x` (or `@const x` of a variable that is not const) given to a task or channel where x is not a Mutex, RwLock, Atomic, Channel or Task: a value cannot cross a task as a reference"
+  },
+  {
+   "code": "S0049",
+   "name": "transfer-file",
+   "doc": "a FileStream (or a collection of them) given to a task or sent through a channel: a file belongs to the task that opened it"
+  },
+  {
+   "code": "S0050",
+   "name": "transfer-closure",
+   "doc": "a lambda with an `@` capture of a value that is not a Mutex, RwLock, Atomic, Channel or Task given to a task or channel"
+  },
+  {
+   "code": "S0051",
+   "name": "ffi-type",
+   "doc": "a type in an `extern` signature that cannot cross the C boundary (dict, set, a class, a union other than `T | None`, a list of non-scalars)"
+  },
+  {
+   "code": "S0052",
+   "name": "ffi-plain-number",
+   "doc": "a plain `int` or `float` in an `extern` signature: C `int` is 32 bits and y-- `int` is 64 bits"
+  },
+  {
+   "code": "S0053",
+   "name": "ffi-callback",
+   "doc": "a callback type or argument that the FFI cannot call through (a result C cannot own, a bare function for a `retained` callback, a signature that does not match)"
+  },
+  {
+   "code": "S0054",
+   "name": "ffi-struct",
+   "doc": "an `extern struct` that C layout cannot express (a union, a bit-field, a field of a type C does not have)"
+  },
+  {
+   "code": "S0055",
+   "name": "ffi-unavailable-platform",
+   "doc": "an `extern` block in a program built for a target without dynamic libraries (WASM)"
+  },
+  {
+   "code": "S0056",
+   "name": "ffi-call",
+   "doc": "a call of an extern function that breaks its declaration (a variadic argument without a fixed-width type, an out-parameter that is not a variable)"
+  },
+  {
+   "code": "S0057",
+   "name": "read-guard-write",
+   "doc": "a write through the guard of `RwLock.read()`: a read guard is a const view of the value (use write() to change it)"
+  },
+  {
+   "code": "S0058",
+   "name": "generic-variance",
+   "doc": "an instance of a generic class used where another instance of the same class is wanted (`Box[Circle]` for `Box[Shape]`): generic classes are invariant"
+  },
+  {
+   "code": "S0059",
+   "name": "module-pragma",
+   "doc": "a `#module` line that is malformed (only an optional name may follow) or written twice"
+  },
+  {
+   "code": "S0060",
+   "name": "module-main",
+   "doc": "a `main()` in a `#module` file: a module is imported, a program has the main"
+  },
+  {
+   "code": "S0061",
+   "name": "module-name",
+   "doc": "`#module name` where the name is not the file name"
+  },
+  {
+   "code": "S0062",
+   "name": "private-name",
+   "doc": "a name under `#private:` of a module used by a file that imports it"
+  },
+  {
+   "code": "S0063",
+   "name": "native-size",
+   "doc": "the size of a stack_array or bitset that is not a constant integer >= 1"
+  },
+  {
+   "code": "S0064",
+   "name": "native-element",
+   "doc": "an element, key or value type a native container (stack_array, span, ordered_map) does not hold"
+  },
+  {
+   "code": "S0065",
+   "name": "native-index",
+   "doc": "a constant index outside a stack_array or bitset"
+  },
+  {
+   "code": "S0066",
+   "name": "native-operation",
+   "doc": "an operation a native container does not have (a resize, a slice, a concatenation, a comparison, a method outside its set)"
+  },
+  {
+   "code": "S0067",
+   "name": "native-too-big",
+   "doc": "a stack_array or bitset bigger than the limit (16 MiB; 64 KiB for a local variable)"
+  },
+  {
+   "code": "S0068",
+   "name": "native-key",
+   "doc": "an ordered_map key type that is not int, float or str (a tuple compares by its first element only; a list or an object has no order)"
+  },
+  {
+   "code": "S0069",
+   "name": "native-collection",
+   "doc": "a stack_array, bitset or ordered_map put in a list, set, dict or tuple (version 1 keeps them out of collections)"
+  },
+  {
+   "code": "S0070",
+   "name": "native-size-mismatch",
+   "doc": "a literal whose length is not the size of the stack_array it initialises, or an operator between two bitsets of different sizes"
+  },
+  {
+   "code": "S0071",
+   "name": "span-position",
+   "doc": "a span[T] anywhere but a parameter type"
+  },
+  {
+   "code": "S0072",
+   "name": "span-resize",
+   "doc": "a function with a span parameter that resizes a list it did not create (directly or through calls)"
   }
  ]
 }

@@ -21,6 +21,7 @@ struct Sym {
 	std::vector<std::string> paramText; // parameter source text, e.g. "@x", "n = 3"
 	std::string parent;             // classes: the inherited class
 	bool isEnum = false;
+	bool isPrivate = false;         // top level of a `#module` file, after a `#private:` line
 };
 
 // Parameters of a function defined in the file, or of a builtin from its signature text
@@ -39,6 +40,8 @@ struct Doc {
 	std::string uri, path, text;
 	int version = 0;
 	bool strict = false; // `#mode=strict` at the top of the file
+	bool isModule = false; // `#module [name]` in the head: the file is imported, never run
+	std::string moduleName; // the name after `#module` (empty: the file name)
 	std::vector<Token> all;  // with comments
 	std::vector<Token> code; // without comments
 	std::vector<Sym> syms;

@@ -353,6 +353,42 @@ static bool hasStrictPragma(const std::string &t) {
 	return false;
 }
 
+// `#module [name]` in the head of the file (only comments, blanks, a shebang and `#mode=...` before it), and which top-level
+// names stand after a `#private:` line (docs/modules.md): importers see the public names only
+static void markModule(Doc &d) {
+	d.isModule = false;
+	d.moduleName.clear();
+	auto &c = d.code;
+	for (size_t i = 0; i + 1 < c.size(); i++) {
+		if (c[i].is("#") && c[i + 1].is("mode")) { // #mode = strict
+			size_t k = i + 2;
+			while (k < c.size() && c[k].line == c[i].line) k++;
+			i = k - 1;
+			continue;
+		}
+		if (c[i].is("#") && c[i + 1].is("module") && c[i].end == c[i + 1].offset) {
+			d.isModule = true;
+			if (i + 2 < c.size() && c[i + 2].line == c[i].line && c[i + 2].kind == Tok::Ident) d.moduleName = c[i + 2].text;
+		}
+		break;
+	}
+	if (!d.isModule) return;
+	std::vector<std::pair<int, bool>> tags; // line of a top-level section tag, true for #private:
+	int depth = 0;
+	for (size_t i = 0; i < c.size(); i++) {
+		if (c[i].is("{")) depth++;
+		else if (c[i].is("}")) depth--;
+		else if (depth == 0 && c[i].is("#") && i + 2 < c.size() && c[i + 2].is(":") && (c[i + 1].is("private") || c[i + 1].is("public") || c[i + 1].is("protected")))
+			tags.push_back({c[i].line, c[i + 1].is("private")});
+	}
+	for (auto &s : d.syms) {
+		if (s.owner >= 0) continue;
+		bool priv = false;
+		for (auto &t : tags) if (t.first <= s.line) priv = t.second;
+		s.isPrivate = priv;
+	}
+}
+
 void Doc::update(const std::string &newText) {
 	text = newText;
 	strict = hasStrictPragma(text);
@@ -366,6 +402,7 @@ void Doc::update(const std::string &newText) {
 	syms.clear();
 	imports.clear();
 	Extractor(*this).run();
+	markModule(*this);
 }
 
 // ---- resolution ------------------------------------------------------------------------------------

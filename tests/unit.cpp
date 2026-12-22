@@ -1,4 +1,6 @@
 // Unit tests for the tokenizer, diagnostic parsing, library loading and symbol analysis.
+#include <fstream>
+#include <sstream>
 #include "analysis.hpp"
 #include "diagnostics.hpp"
 #include "library.hpp"
@@ -154,6 +156,44 @@ static void newSyntaxTests() {
 	CHECK(lib.directive("engrave") && lib.directive("ifdef") && lib.directive("import"));
 	CHECK(lib.code("S0041") && lib.code("W0046") && lib.code("E0013"));
 	CHECK(std::find(lib.keywords().begin(), lib.keywords().end(), "skip") != lib.keywords().end());
+
+	// the language of 2026-12: codes up to E0076 / W0049 / S0072, new types, keywords and library modules
+	CHECK(lib.code("S0072") && lib.code("W0049") && lib.code("E0076") && lib.code("E0074"));
+	CHECK(lib.typeInfo("stack_array") && lib.typeInfo("span") && lib.typeInfo("bitset") && lib.typeInfo("ordered_map") && lib.typeInfo("owned_str") && lib.typeInfo("c_size") && lib.typeInfo("Channel"));
+	for (const char *k : {"spawn", "select", "extern"}) CHECK(std::find(lib.keywords().begin(), lib.keywords().end(), k) != lib.keywords().end());
+	CHECK(lib.find("Process") && lib.find("Process")->function("run") && lib.find("Process")->cls("Child") && lib.find("Process")->function("start"));
+	CHECK(lib.find("Collections") && lib.find("Collections")->cls("Deque") && lib.find("Collections")->cls("Deque")->method("push_back") && lib.find("Collections")->function("counter"));
+	CHECK(lib.find("Time") && lib.find("Time")->cls("DateTime") && lib.find("Time")->cls("TimeDelta") && lib.find("Time")->function("datetime_now"));
+	CHECK(lib.find("Random") && lib.find("Random")->cls("Generator") && lib.find("Random")->cls("Generator")->hasCtor);
+	for (const char *m : {"Hash", "Encoding", "Csv", "Json", "Itertools", "Ffi"}) CHECK(lib.find(m) && !lib.find(m)->functions.empty());
+	CHECK(lib.find("Os")->function("Walk") && lib.find("Os")->function("Glob") && lib.find("Os")->function("MTime") && lib.find("Os")->function("Run") && lib.find("Os")->function("Exists"));
+	CHECK(lib.find("Regex")->function("span") && lib.find("Math")->function("Isqrt") && lib.find("System")->value("stdout"));
+
+	{ // the Socket library (0.2.0) ships a plain module description
+		std::ifstream f("/home/phd/Desktop/CppStuff/Projects/y--lang/y-lib-httplib/docs/socket.json");
+		if (f) {
+			std::stringstream ss;
+			ss << f.rdbuf();
+			auto sm = Library::parseModule(ss.str(), "socket.json");
+			CHECK(sm && sm->name == "Socket" && sm->cls("Socket") && sm->cls("Address") && sm->cls("Datagram"));
+		}
+	}
+
+	// `#module` files and their `#private:` names
+	{
+		Doc m;
+		m.update("#mode=strict\n#module geo\n#public:\ndefine function a() -> int: { return 1 }\n#private:\ndefine function b() -> int: { return 2 }\n");
+		CHECK(m.isModule && m.moduleName == "geo");
+		bool aPub = false, bPriv = false;
+		for (auto &y : m.syms) { aPub |= y.name == "a" && !y.isPrivate; bPriv |= y.name == "b" && y.isPrivate; }
+		CHECK(aPub && bPriv);
+		Doc n;
+		n.update("#module\ndefine function c() -> int: { return 1 }\n");
+		CHECK(n.isModule && n.moduleName.empty());
+		Doc o;
+		o.update("define function c(): { }\n#module late\n");
+		CHECK(!o.isModule);
+	}
 
 	// strict pragma, type text, narrowing, `as` bindings
 	Doc d;

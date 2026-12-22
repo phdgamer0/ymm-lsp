@@ -45,6 +45,19 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   - Strict files get no argument errors from the editor (the compiler's checker does that, with the same rules); in dynamic
     files a call inside `try: {...}` is not flagged, fixed-width ints count as ints, `@int` annotations and enum parameters
     are understood.
+- New in 0.3 (the language of 2026-12-22):
+  - Modules: a file with `#module [name]` is imported and never run; the compiler gives it no "missing main" error. `#` offers
+    `module`, `constraint`, `mode=...` and the sections; hover describes `#module` and `#constraint`. Names after a top-level
+    `#private:` line are left out of completion, signature help and go to definition for `import a from "m.ymm"` /
+    `import * from "m.ymm"`; top-level `#public:` / `#private:` sections fold to the next tag or the end of the file.
+  - Keywords `spawn`, `select`, `extern` (and docs for `has`, `when`, `after`), types `stack_array span bitset ordered_map ptr owned_str
+    callback c_char..c_double Task Thread Channel Mutex RwLock Atomic`.
+  - Library data: Process (+ Child), Hash, Encoding, Csv, Json, Itertools, Ffi, Collections (Deque, DefaultDict, OrderedMap,
+    CappedList, BitSet, FixedArray), Time (Date, DateTime, TimeDelta, `datetime_*`), Random.Generator, the new Os / Regex / System /
+    Math functions and `System.stdin/stdout/stderr`. `scripts/gen_modules2.py` writes them from the strict signature rows and
+    `src/stdymm/*.ymm` (parameters of the rows are named `arg1`, `arg2`: the rows carry no names). The Socket library 0.2.0 is a
+    normal `socket.json` description found through the library paths.
+  - Diagnostics: every code up to E0076, W0049 and S0072 comes from `ymm -c` as before (the hover table has all 197 codes).
 - Semantic tokens: modules (`namespace`), classes, enums, enum members, functions, methods, properties, parameters
   and variables, with `defaultLibrary` on library names, so editors color `Raylib.Window(...)` and `win.draw_circle`.
 - Formatting (whole document and range): indentation by `{ ( [` nesting, lines under `#public:` / `#private:` /
@@ -90,7 +103,7 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
     python3 tests/e2e.py build/ymm-lsp              # needs YMM (or the repo's ymm) and the y-lib-raylib docs
     YMM_LSP=$PWD/build/ymm-lsp nvim --headless -u tests/nvim/init.lua file.ymm
 
-`build/ymm-lsp --version` prints `ymm-lsp 0.2.0`.
+`build/ymm-lsp --version` prints `ymm-lsp 0.3.0`.
 
 ## Data it reads
 
@@ -128,4 +141,4 @@ for filetype `ymm` (see `tests/nvim/init.lua`). Emacs (eglot): `(add-to-list 'eg
 Analysis is token based, not a parser: type inference follows initialisers, annotations, loops, calls and returns, not flow;
 narrowing is read from `if x is T` headers and `as` bindings (no `or`/`not`, no flow after the block); no rename. Full-document sync
 (incremental changes are accepted too). Imports of `.ymm` files give names, signatures and definitions, not types of their results.
-Closure capture lists `<<a, @b>>` and `skip` get no special help.
+Closure capture lists `<<a, @b>>` and `skip` get no special help. `import "m.ymm"` (namespace form) gives no `m.` member completion, only the named imports do. Generic instances `m.Stack[int]`, `has` constraints and `select` arms are not analysed (the compiler reports them).

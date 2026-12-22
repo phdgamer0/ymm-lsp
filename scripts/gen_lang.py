@@ -27,7 +27,7 @@ lexer = src('lexer.cpp')
 body = lexer[lexer.index('TokenType keywordType'):]
 body = body[:body.index('return TokenType::IDENTIFIER')]
 kw = re.findall(r'w == "(\w+)"', body)
-for extra in ('as', 'None', 'self', 'super', 'obj'):  # `as` binds in `is T as v`; the rest are names the language gives meaning
+for extra in ('as', 'None', 'self', 'super', 'obj', 'spawn', 'select', 'extern'):  # `as` binds in `is T as v`; the rest are names the language gives meaning
     if extra not in kw:
         kw.append(extra)
 data['keywords'] = kw
@@ -57,14 +57,24 @@ KW_DOC = {
     'obj': 'The class inside a method: its class fields.',
     'super': 'The parent class: `super(args)` in a constructor, `super.method()`.',
     'None': 'The empty value, and the type of it.',
+    'spawn': '`spawn f(x)` starts a task and gives a `Task[R]`; `spawn<<caps>>: {...}` a task with a capture list; `spawn detached<<...>>: {...}` one that may outlive its scope; `... at low|normal|high` sets the priority (docs/concurrency.md).',
+    'select': '`select: { when ch.recv() as v: {...} when ch2.send(x): {...} after 2.5: {...} }` waits for the first ready channel operation; `else:` never waits.',
+    'extern': '`extern "lib" | "alt" [as M]: { define function f(x: c_int) -> c_int [errno] [as "symbol"] }` declares C functions; `extern struct Name: {...}` a C struct (docs/ffi.md).',
 }
-data['keyword_docs'] = {k: v for k, v in KW_DOC.items() if k in kw}
+KW_DOC.update({
+    'has': 'Constraint of a type parameter: `[T: has __plus__, __minus__]` needs those operator methods (docs/generics.md); `#constraint Num = has __plus__` names it.',
+    'when': 'An arm of `select`: `when ch.recv() as v: {...}` or `when ch.send(x): {...}`.',
+    'after': 'The timeout arm of `select`: `after 2.5: {...}` (seconds).',
+})
+data['keyword_docs'] = {k: v for k, v in KW_DOC.items() if k in kw or k in ('has', 'when', 'after')}
 
 # ---- types ----------------------------------------------------------------------------------------------------
 parser = src('parser.cpp')
 m = re.search(r'static const char \*names\[\] = \{(.*?)\};', parser, re.S)
 tnames = re.findall(r'"(\w+)"', m.group(1))
-for extra in ('any', 'None', 'class', 'object', 'function', 'NoType'):
+for extra in ('any', 'None', 'class', 'object', 'function', 'NoType', 'stack_array', 'span', 'bitset', 'ordered_map', 'ptr', 'owned_str', 'callback',
+              'c_char', 'c_uchar', 'c_short', 'c_ushort', 'c_int', 'c_uint', 'c_long', 'c_ulong', 'c_longlong', 'c_ulonglong', 'c_size', 'c_ssize', 'c_wchar',
+              'c_float', 'c_double', 'Task', 'Thread', 'Channel', 'Mutex', 'RwLock', 'Atomic'):
     if extra not in tnames:
         tnames.append(extra)
 TYPE_DOC = {
@@ -89,6 +99,24 @@ TYPE_DOC = {
 for n in ('int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32', 'uint64'):
     bits = n.lstrip('uint').lstrip('int')
     TYPE_DOC[n] = f"Fixed-width {'unsigned ' if n[0] == 'u' else 'signed '}{bits}-bit integer; overflow raises OverflowError (`--release` wraps). Literal suffix `{n[0] if n[0] == 'u' else 'i'}{bits}`."
+TYPE_DOC.update({
+    'stack_array': '`stack_array[T, N]`: N elements stored inline (T a number or bool), copied on assignment; N is a literal or a `let const` (strict files, docs/native-types.md).',
+    'span': '`span[T]`: a view of a list or stack_array; only as a parameter type, written `@xs: span[T]` or `@const xs: span[T]`.',
+    'bitset': '`bitset[N]`: N bits inline; `b[i]`, `&& || ^^ !! << >>`, `set reset flip count any all none`.',
+    'ordered_map': '`ordered_map[K, V]`: a map sorted by key (int, float or str keys); `first_key last_key lower_bound range pop_first`.',
+    'ptr': '`ptr`, `ptr[T]`, `ptr | None`: an address from C. Compared with `===` and printed only; `Ffi.null` is NULL (docs/ffi.md).',
+    'owned_str': 'Result type of an `extern` function that returns a `char *` the caller frees: copied, then freed.',
+    'callback': '`callback(a: ptr) -> int32 [retained]`: a function pointer parameter of an `extern` function.',
+    'c_char': 'C `char` (the c_* types are the platform sizes: c_char c_uchar c_short c_ushort c_int c_uint c_long c_ulong c_longlong c_ulonglong c_size c_ssize c_wchar c_float c_double).',
+    'Task': '`Task[R]`: a started task. `join()`, `done()`, `cancel()`, `cancel_after(secs)`, `timed_out()`; `Task.each / map / fold` run a function over a list.',
+    'Thread': '`Thread[R]`: `Thread.start(f, x)`, an OS thread natively (a task in the VM); same methods as Task.',
+    'Channel': '`Channel[T](capacity)`: `send recv try_send try_recv close is_closed len capacity`; `for v in ch`; closed channel raises ClosedError.',
+    'Mutex': '`Mutex[T](value)`: `m.lock()` gives the guarded value until the scope ends; `try_lock()`.',
+    'RwLock': '`RwLock[T](value)`: `read()` (const view, many readers), `write()` (one writer), `try_read()`, `try_write()`.',
+    'Atomic': '`Atomic[T]` (int, int8..uint64, bool): `load store add sub exchange compare_exchange wrapping_add fetch_add`.',
+})
+for n in ('c_uchar', 'c_short', 'c_ushort', 'c_int', 'c_uint', 'c_long', 'c_ulong', 'c_longlong', 'c_ulonglong', 'c_size', 'c_ssize', 'c_wchar', 'c_float', 'c_double'):
+    TYPE_DOC[n] = 'C type of this platform (docs/ffi.md); used in `extern` signatures.'
 TYPE_DOC['byte'] = 'An unsigned 8-bit integer (the same as `uint8`).'
 TYPE_DOC['float32'] = 'Single precision float. Literal suffix `f32`.'
 TYPE_DOC['float64'] = 'Double precision float (the same as `float`). Literal suffix `f64`.'
@@ -96,7 +124,7 @@ types = []
 for n in tnames:
     if n not in TYPE_DOC:
         missing.append('type ' + n)
-    types.append({'name': n, 'doc': TYPE_DOC.get(n, 'Built-in type.'), 'generic': n in ('list', 'set', 'dict', 'tuple', 'class', 'function')})
+    types.append({'name': n, 'doc': TYPE_DOC.get(n, 'Built-in type.'), 'generic': n in ('list', 'set', 'dict', 'tuple', 'class', 'function', 'stack_array', 'span', 'bitset', 'ordered_map', 'Task', 'Thread', 'Channel', 'Mutex', 'RwLock', 'Atomic')})
 data['types'] = types
 
 # ---- dunders: reflection members and hooks -----------------------------------------------------------------
