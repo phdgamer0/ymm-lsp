@@ -44,6 +44,7 @@ def split_top(s, sep=','):
 
 
 methods = {}
+globs = {}  # global function rows: name -> [(params text, returns)]
 for line in rows.split('\n'):
     line = line.strip()
     if not line or line.startswith('#'):
@@ -57,6 +58,8 @@ for line in rows.split('\n'):
     callee, params = head[:open_], head[open_ + 1:-1]
     dot = callee.rfind('.')
     recv, name = callee[:dot], callee[dot + 1:]
+    if recv == '':
+        globs.setdefault(name, []).append((params, ret))
     if recv == '' or recv.startswith('@'):
         continue  # global and module functions: data/builtins.json has them
     if recv not in KINDS:
@@ -84,6 +87,44 @@ for line in out.split('\n'):
 
 p = os.path.join(here, '..', 'data', 'builtins.json')
 data = json.load(open(p))
+
+# global functions: every row name (not the internal `__` ones, not the conversions that are also type names) with its
+# parameter names, types and defaults, one signature per distinct shape of parameter names. The hand-written entries of
+# gen_builtins.py keep their docs.
+DOC = {
+    'eprint': 'Write the values separated by spaces to standard error, without a newline.',
+    'eprintln': 'Write the values separated by spaces to standard error, then a newline.',
+    'abs': 'Absolute value of a number.', 'round': 'Round to the nearest integer, or to `digits` decimals: `round(2.567, %digits = 1)`.',
+    'clamp': 'Limit a value to the range `lo`..`hi`.', 'divmod': 'Quotient and remainder as a tuple.',
+    'all': 'True if every element of the iterable is true.', 'any': 'True if any element of the iterable is true.',
+    'chr': 'The character of a code point.', 'ord': 'The code point of a one-character string.',
+    'enumerate': 'Pairs (index, element) of an iterable.', 'zip': 'Tuples of the elements of several iterables, side by side.',
+    'repr': 'Text of a value as the program would write it.', 'reversed': 'The elements of a sequence in reverse order.',
+    'sorted': 'A sorted copy of an iterable (`%reverse = true` for the other direction).',
+    'sleep': 'Pause the current task for the given seconds.', 'yield': 'Let other tasks run.', 'current_task': 'The task that runs this code.',
+}
+skip = re.compile(r'^(__|[A-Z]|u?int\d+$|byte$|float(32|64)$|c_)')
+have = {f['name']: f for f in data['functions']}
+for name, rs in sorted(globs.items()):
+    if skip.match(name):
+        continue
+    sigs, seen = [], set()
+    for params, ret in rs:
+        names = tuple(x.split(":")[0].strip() for x in split_top(params))
+        if names in seen:
+            continue
+        seen.add(names)
+        sigs.append('%s(%s)%s' % (name, params, ' -> ' + ret if ret else ''))
+    f = have.get(name)
+    if f is None:
+        f = {'name': name, 'sig': '', 'doc': DOC.get(name, 'Built-in function.')}
+        data['functions'].append(f)
+    f['sig'] = sigs[0]
+    if len(sigs) > 1:
+        f['sigs'] = sigs
+    else:
+        f.pop('sigs', None)
+data['functions'].sort(key=lambda f: f['name'])
 data['methods'] = {k: v for k, v in sorted(methods.items())}
 open(p, 'w').write(json.dumps(data, indent=1, ensure_ascii=False) + '\n')
 print('methods:', {k: len(v) for k, v in sorted(methods.items())}, 'untyped:', untyped)

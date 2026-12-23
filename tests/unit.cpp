@@ -46,6 +46,30 @@ static void diagTests() {
 	CHECK(d[1].severity == 1 && d[1].code == "E0013" && d[1].line == 4 && d[1].col == 11 && d[1].length == 2);
 	CHECK(d[1].message == "Undefined variable 'yy'");
 	CHECK(parseDiagnostics("Successfully compiled to a.ymc\n").empty());
+	CHECK(d[0].fixLine == 3 && d[0].fixText == "   let _x = 1"); // the line a `suggestion:` rewrites
+	CHECK(d[1].fixLine == -1);
+	auto w = parseDiagnostics("warning[W0051 bare-named-argument]: 'a = ...' names a parameter of 'f'\n --> b.ymm:3:11\n  |\n3 |  f(a = 1)\n  |    ^ x\n"
+		"  = suggestion: write the named argument with %\n3 ~  f(%a = 1)\n\n");
+	CHECK(w.size() == 1 && w[0].code == "W0051" && w[0].fixLine == 2 && w[0].fixText == " f(%a = 1)");
+}
+
+static void paramTextTests() {
+	Param p = parseParamText("fill: str? = \" ,\"");
+	CHECK(p.name == "fill" && p.type == "str" && p.optional && p.defaultText == "\" ,\"");
+	p = parseParamText("*values: any");
+	CHECK(p.name == "values" && p.variadic && p.type == "any");
+	p = parseParamText("@x: int");
+	CHECK(p.name == "x" && p.mods == "@" && p.type == "int" && !p.optional);
+	p = parseParamText("float?");
+	CHECK(p.name.empty() && p.type == "float" && p.optional);
+	p = parseParamText("digits: list[int] = [1, 2]");
+	CHECK(p.name == "digits" && p.type == "list[int]" && p.defaultText == "[1, 2]");
+	auto parts = splitParamList("a: int, b: str = \",\", c: dict[str, int]");
+	CHECK(parts.size() == 3 && parts[1] == " b: str = \",\"");
+	// rows with names: the library's own rows name the parameters
+	auto m = Library::parseModule(R"({"name":"L","kind":"cpp","signatures":["@L.f(a: int, b: str = \"x\") -> int","@L.g(int, float?) -> int"]})", "t");
+	CHECK(m && m->function("f") && m->function("f")->params[1].name == "b" && m->function("f")->params[1].defaultText == "\"x\"");
+	CHECK(m && m->function("g") && m->function("g")->params[0].name == "arg1" && m->function("g")->params[1].optional);
 }
 
 static const char *kJson = R"({"module":"Demo","doc":"d","functions":[{"name":"f","params":[{"name":"a","type":"int","optional":false},{"name":"b","type":"str","optional":true}],"returns":"Thing","doc":"make"}],
@@ -110,6 +134,29 @@ static void analysisTests() {
 	CHECK(has(labels(s.completion(d, 13, 5)), "area")); // local class
 	auto plain = labels(s.completion(d, 12, 0));
 	CHECK(has(plain, "define function") && has(plain, "println") && has(plain, "bx") && has(plain, "a") && has(plain, "Box"));
+
+	// named arguments, eprint, weak
+	{
+		Doc nd;
+		nd.update("define function box(w, h = 2): {\n  return w\n}\ndefine function main(): {\n  let a = box(1, %h = 3)\n  let b = 7 %2\n  let c = box(1, )\n  eprint(1)\n  let d = \"a\".replace(%)\n}\n");
+		json sh = s.signatureHelp(nd, 4, 21);
+		CHECK(sh.is_object() && sh["signatures"][0]["label"] == "box(w, h = 2)" && sh["activeParameter"] == 1);
+		auto nc = labels(s.completion(nd, 6, 17));
+		CHECK(has(nc, "%h") && !has(nc, "%w"));
+		auto m1 = labels(s.completion(nd, 8, 22));
+		CHECK(has(m1, "%old") && has(m1, "%new"));
+		json hv = s.hover(nd, 7, 3);
+		CHECK(hv.is_object() && hv["contents"]["value"].get<std::string>().find("eprint(*values: any) -> None") != std::string::npos);
+		// `%` after an operand is the modulo: no named arguments
+		auto none = labels(s.completion(nd, 5, 15));
+		CHECK(!has(none, "%h"));
+		Doc wd;
+		wd.update("#mode=strict\ndefine class N: {\n  #public:\n    define function __construct__() -> object: {\n      let weak self.p: N | None = None\n      let weak = 1\n    }\n}\n");
+		json wh = s.hover(wd, 4, 12);
+		CHECK(wh.is_object() && wh["contents"]["value"].get<std::string>().find("does not keep its object alive") != std::string::npos);
+		json nh = s.hover(wd, 5, 10);
+		CHECK(nh.is_null() || nh["contents"]["value"].get<std::string>().find("modifier") == std::string::npos);
+	}
 
 	// signature help and hover
 	d.update("import Demo\ndefine function g(p, q): { return p }\ndefine function main(): {\n  let v = Demo.f(1, \n  g(1, 2)\n}\n");
@@ -232,6 +279,7 @@ int main() {
 	newSyntaxTests();
 	diagTests();
 	libraryTests();
+	paramTextTests();
 	analysisTests();
 	if (failures) std::printf("%d failure(s)\n", failures);
 	else std::printf("all unit tests passed\n");

@@ -56,132 +56,286 @@
  ],
  "functions": [
   {
-   "name": "print",
-   "sig": "print(*values)",
-   "doc": "Write the values separated by spaces, without a newline."
+   "name": "abs",
+   "sig": "abs(x: int) -> int",
+   "doc": "Absolute value of a number."
   },
   {
-   "name": "println",
-   "sig": "println(*values)",
-   "doc": "Write the values separated by spaces, then a newline."
+   "name": "all",
+   "sig": "all(items: iter[T]) -> bool",
+   "doc": "True if every element of the iterable is true."
   },
   {
-   "name": "input",
-   "sig": "input(prompt?)",
-   "doc": "Read a line from standard input, optionally after printing a prompt."
-  },
-  {
-   "name": "length",
-   "sig": "length(x)",
-   "doc": "Number of elements of a list, string, set, tuple, dict or vector."
-  },
-  {
-   "name": "typeof",
-   "sig": "typeof(x)",
-   "doc": "Name of the type of a value."
-  },
-  {
-   "name": "int",
-   "sig": "int(x)",
-   "doc": "Convert a value to int."
+   "name": "any",
+   "sig": "any(items: iter[T]) -> bool",
+   "doc": "True if any element of the iterable is true."
   },
   {
    "name": "bigint",
-   "sig": "bigint(x)",
+   "sig": "bigint(value: any) -> bigint",
    "doc": "Convert a value to an arbitrary-size integer."
   },
   {
-   "name": "float",
-   "sig": "float(x)",
-   "doc": "Convert a value to float."
-  },
-  {
    "name": "bool",
-   "sig": "bool(x)",
+   "sig": "bool(value: any) -> bool",
    "doc": "Convert a value to bool."
   },
   {
-   "name": "string",
-   "sig": "string(x)",
-   "doc": "Convert a value to a string."
-  },
-  {
-   "name": "range",
-   "sig": "range(end)",
-   "doc": "Lazy sequence of integers: range(end) is 0 up to end, range(start, end) start up to end, range(start, end, step) with a step (negative counts down); the end is not included.",
+   "name": "bytes",
+   "sig": "bytes() -> bytes",
+   "doc": "Built-in function.",
    "sigs": [
-    "range(end)",
-    "range(start, end)",
-    "range(start, end, step)"
+    "bytes() -> bytes",
+    "bytes(source: int) -> bytes"
    ]
   },
   {
-   "name": "list",
-   "sig": "list(x?)",
-   "doc": "Build a list from an iterable, or an empty list."
+   "name": "chr",
+   "sig": "chr(code: int) -> str",
+   "doc": "The character of a code point."
   },
   {
-   "name": "set",
-   "sig": "set(x?)",
-   "doc": "Build a set from an iterable, or an empty set."
+   "name": "clamp",
+   "sig": "clamp(x: int, lo: int, hi: int) -> int",
+   "doc": "Limit a value to the range `lo`..`hi`."
   },
   {
-   "name": "tuple",
-   "sig": "tuple(x?)",
-   "doc": "Build a tuple from an iterable."
+   "name": "current_task",
+   "sig": "current_task() -> task[any]",
+   "doc": "The task that runs this code."
   },
   {
    "name": "dict",
-   "sig": "dict(pairs?)",
+   "sig": "dict(pair: pair[K, V], *pairs: pair[K, V]) -> dict[K, V]",
    "doc": "Build a dictionary from pairs, or an empty one."
   },
   {
-   "name": "pair",
-   "sig": "pair(key, value)",
-   "doc": "Build a key/value pair."
+   "name": "divmod",
+   "sig": "divmod(a: int, b: int) -> tuple[int, int]",
+   "doc": "Quotient and remainder as a tuple."
   },
   {
-   "name": "sum",
-   "sig": "sum(list)",
-   "doc": "Sum of the elements of a collection."
+   "name": "enumerate",
+   "sig": "enumerate(items: iter[T]) -> list[tuple[int, T]]",
+   "doc": "Pairs (index, element) of an iterable.",
+   "sigs": [
+    "enumerate(items: iter[T]) -> list[tuple[int, T]]",
+    "enumerate(items: iter[T], start: int) -> list[tuple[int, T]]"
+   ]
+  },
+  {
+   "name": "eprint",
+   "sig": "eprint(*values: any) -> None",
+   "doc": "Write the values separated by spaces to standard error, without a newline."
+  },
+  {
+   "name": "eprintln",
+   "sig": "eprintln(*values: any) -> None",
+   "doc": "Write the values separated by spaces to standard error, then a newline."
+  },
+  {
+   "name": "exit",
+   "sig": "exit() -> None",
+   "doc": "Stop the program with an exit code.",
+   "sigs": [
+    "exit() -> None",
+    "exit(code: int) -> None"
+   ]
+  },
+  {
+   "name": "float",
+   "sig": "float() -> float",
+   "doc": "Convert a value to float.",
+   "sigs": [
+    "float() -> float",
+    "float(value: any) -> float"
+   ]
+  },
+  {
+   "name": "input",
+   "sig": "input() -> str",
+   "doc": "Read a line from standard input, optionally after printing a prompt.",
+   "sigs": [
+    "input() -> str",
+    "input(prompt: any) -> str",
+    "input(prompt: any, kind: bool) -> bool"
+   ]
+  },
+  {
+   "name": "int",
+   "sig": "int() -> int",
+   "doc": "Convert a value to int.",
+   "sigs": [
+    "int() -> int",
+    "int(value: any) -> int"
+   ]
+  },
+  {
+   "name": "isConst",
+   "sig": "isConst(value: any) -> bool",
+   "doc": "True if the value is constant."
+  },
+  {
+   "name": "isLocked",
+   "sig": "isLocked(value: any) -> bool",
+   "doc": "True if the value is locked against changes."
+  },
+  {
+   "name": "length",
+   "sig": "length(value: sized) -> int",
+   "doc": "Number of elements of a list, string, set, tuple, dict or vector."
+  },
+  {
+   "name": "list",
+   "sig": "list(items: iter[T]) -> list[T]",
+   "doc": "Build a list from an iterable, or an empty list.",
+   "sigs": [
+    "list(items: iter[T]) -> list[T]",
+    "list(a: T, b: T, *rest: T) -> list[T]"
+   ]
   },
   {
    "name": "max",
-   "sig": "max(*values)",
+   "sig": "max(a: int, b: int, c: int?) -> int",
    "doc": "Largest of the arguments, or of one collection.",
    "sigs": [
-    "max(collection)",
-    "max(*values)"
+    "max(a: int, b: int, c: int?) -> int",
+    "max(a: str, b: str) -> str",
+    "max(items: iter[int]) -> int"
    ]
   },
   {
    "name": "min",
-   "sig": "min(*values)",
+   "sig": "min(a: int, b: int, c: int?) -> int",
    "doc": "Smallest of the arguments, or of one collection.",
    "sigs": [
-    "min(collection)",
-    "min(*values)"
+    "min(a: int, b: int, c: int?) -> int",
+    "min(a: str, b: str) -> str",
+    "min(items: iter[int]) -> int"
+   ]
+  },
+  {
+   "name": "ord",
+   "sig": "ord(char: str) -> int",
+   "doc": "The code point of a one-character string."
+  },
+  {
+   "name": "pair",
+   "sig": "pair(key: cont[K], value: cont[V]) -> pair[K, V]",
+   "doc": "Build a key/value pair."
+  },
+  {
+   "name": "print",
+   "sig": "print(*values: any) -> None",
+   "doc": "Write the values separated by spaces, without a newline."
+  },
+  {
+   "name": "println",
+   "sig": "println(*values: any) -> None",
+   "doc": "Write the values separated by spaces, then a newline."
+  },
+  {
+   "name": "range",
+   "sig": "range(stop: num) -> range",
+   "doc": "Lazy sequence of integers: range(end) is 0 up to end, range(start, end) start up to end, range(start, end, step) with a step (negative counts down); the end is not included.",
+   "sigs": [
+    "range(stop: num) -> range",
+    "range(start: num, stop: num) -> range",
+    "range(start: num, stop: num, step: num) -> range"
+   ]
+  },
+  {
+   "name": "repr",
+   "sig": "repr(value: any) -> str",
+   "doc": "Text of a value as the program would write it."
+  },
+  {
+   "name": "reversed",
+   "sig": "reversed(items: iter[T]) -> list[T]",
+   "doc": "The elements of a sequence in reverse order."
+  },
+  {
+   "name": "round",
+   "sig": "round(x: num) -> int",
+   "doc": "Round to the nearest integer, or to `digits` decimals: `round(2.567, %digits = 1)`.",
+   "sigs": [
+    "round(x: num) -> int",
+    "round(x: float, digits: int) -> int | float"
+   ]
+  },
+  {
+   "name": "set",
+   "sig": "set(items: iter[T]) -> set[T]",
+   "doc": "Build a set from an iterable, or an empty set.",
+   "sigs": [
+    "set(items: iter[T]) -> set[T]",
+    "set(a: T, b: T, *rest: T) -> set[T]"
+   ]
+  },
+  {
+   "name": "sleep",
+   "sig": "sleep(seconds: num) -> None",
+   "doc": "Pause the current task for the given seconds."
+  },
+  {
+   "name": "sorted",
+   "sig": "sorted(items: iter[T]) -> list[T]",
+   "doc": "A sorted copy of an iterable (`%reverse = true` for the other direction).",
+   "sigs": [
+    "sorted(items: iter[T]) -> list[T]",
+    "sorted(items: iter[T], reverse: bool = false) -> list[T]"
+   ]
+  },
+  {
+   "name": "string",
+   "sig": "string() -> str",
+   "doc": "Convert a value to a string.",
+   "sigs": [
+    "string() -> str",
+    "string(value: any) -> str"
+   ]
+  },
+  {
+   "name": "sum",
+   "sig": "sum(items: iter[int]) -> int",
+   "doc": "Sum of the elements of a collection.",
+   "sigs": [
+    "sum(items: iter[int]) -> int",
+    "sum(items: iter[int], *more: iter[int]) -> int"
    ]
   },
   {
    "name": "swap",
-   "sig": "swap(@a, @b)",
+   "sig": "swap(a: T, b: T) -> None",
    "doc": "Exchange the values of two variables."
   },
   {
-   "name": "isLocked",
-   "sig": "isLocked(x)",
-   "doc": "True if the value is locked against changes."
+   "name": "tuple",
+   "sig": "tuple(items: iter[T]) -> tuple[T, ...]",
+   "doc": "Build a tuple from an iterable.",
+   "sigs": [
+    "tuple(items: iter[T]) -> tuple[T, ...]",
+    "tuple(a: T, b: T, *rest: T) -> tuple[T, ...]"
+   ]
   },
   {
-   "name": "isConst",
-   "sig": "isConst(x)",
-   "doc": "True if the value is constant."
+   "name": "typeof",
+   "sig": "typeof(value: any) -> str",
+   "doc": "Name of the type of a value."
   },
   {
-   "name": "exit",
-   "sig": "exit(code?)",
-   "doc": "Stop the program with an exit code."
+   "name": "yield",
+   "sig": "yield() -> None",
+   "doc": "Let other tasks run."
+  },
+  {
+   "name": "zip",
+   "sig": "zip(a: iter[A], b: iter[B]) -> list[tuple[A, B]]",
+   "doc": "Tuples of the elements of several iterables, side by side.",
+   "sigs": [
+    "zip(a: iter[A], b: iter[B]) -> list[tuple[A, B]]",
+    "zip(a: iter[A], b: iter[B], c: iter[C]) -> list[tuple[A, B, C]]"
+   ]
   }
  ],
  "modules": [
@@ -1100,59 +1254,59 @@
     }
    ],
    "signatures": [
-    "@Math.Abs(int) -> int",
-    "@Math.Abs(float) -> float",
-    "@Math.Abs(bigint) -> bigint",
-    "@Math.Floor(num) -> int",
-    "@Math.Ceil(num) -> int",
-    "@Math.Trunc(num) -> int",
-    "@Math.Sqrt(num) -> float",
-    "@Math.Cbrt(num) -> float",
-    "@Math.Sgn(num) -> int",
-    "@Math.Sign(num) -> int",
-    "@Math.RadToDeg(num) -> float",
-    "@Math.DegToRad(num) -> float",
-    "@Math.MapRange(num, num, num, num, num) -> float",
-    "@Math.Sin(num) -> float",
-    "@Math.Cos(num) -> float",
-    "@Math.Tan(num) -> float",
-    "@Math.Sinh(num) -> float",
-    "@Math.Cosh(num) -> float",
-    "@Math.Tanh(num) -> float",
-    "@Math.Arcsin(num) -> float",
-    "@Math.Arccos(num) -> float",
-    "@Math.Arctan(num) -> float",
-    "@Math.Atan2(num, num) -> float",
-    "@Math.Log(num) -> float",
-    "@Math.Log2(num) -> float",
-    "@Math.Log10(num) -> float",
-    "@Math.Exp(num) -> float",
-    "@Math.Hypot(num, num) -> float",
-    "@Math.Lerp(num, num, num) -> float",
-    "@Math.Isqrt(int) -> int",
-    "@Math.Gcd(int, int) -> int",
-    "@Math.Gcd(bigint, bigint) -> bigint",
-    "@Math.Lcm(int, int) -> int",
-    "@Math.Lcm(bigint, bigint) -> bigint",
-    "@Math.Factorial(int) -> int",
-    "@Math.IsPrime(int) -> bool",
-    "@Math.Fib(int) -> int",
-    "@Math.Comb(int, int) -> int",
-    "@Math.Perm(int, int) -> int",
-    "@Math.Clamp(int, int, int) -> int",
-    "@Math.Clamp(float, float, float) -> float",
-    "@Math.Mean(iter[num]) -> float",
-    "@Math.Median(iter[num]) -> float",
-    "@Math.Variance(iter[num]) -> float",
-    "@Math.StdDev(iter[num]) -> float",
-    "@Math.Product(iter[int]) -> int",
-    "@Math.Product(iter[float]) -> float",
-    "@Math.ConvertToBase(str, int, int) -> str",
-    "@Math.Arcsinh(num) -> float",
-    "@Math.Arccosh(num) -> float",
-    "@Math.Arctanh(num) -> float",
-    "@Math.RoundToPower(int, num) -> int | float",
-    "@Math.RoundToPower(float, num) -> float"
+    "@Math.Abs(x: int) -> int",
+    "@Math.Abs(x: float) -> float",
+    "@Math.Abs(x: bigint) -> bigint",
+    "@Math.Floor(x: num) -> int",
+    "@Math.Ceil(x: num) -> int",
+    "@Math.Trunc(x: num) -> int",
+    "@Math.Sqrt(x: num) -> float",
+    "@Math.Cbrt(x: num) -> float",
+    "@Math.Sgn(x: num) -> int",
+    "@Math.Sign(x: num) -> int",
+    "@Math.RadToDeg(x: num) -> float",
+    "@Math.DegToRad(x: num) -> float",
+    "@Math.MapRange(x: num, in_lo: num, in_hi: num, out_lo: num, out_hi: num) -> float",
+    "@Math.Sin(x: num) -> float",
+    "@Math.Cos(x: num) -> float",
+    "@Math.Tan(x: num) -> float",
+    "@Math.Sinh(x: num) -> float",
+    "@Math.Cosh(x: num) -> float",
+    "@Math.Tanh(x: num) -> float",
+    "@Math.Arcsin(x: num) -> float",
+    "@Math.Arccos(x: num) -> float",
+    "@Math.Arctan(x: num) -> float",
+    "@Math.Atan2(y: num, x: num) -> float",
+    "@Math.Log(x: num) -> float",
+    "@Math.Log2(x: num) -> float",
+    "@Math.Log10(x: num) -> float",
+    "@Math.Exp(x: num) -> float",
+    "@Math.Hypot(a: num, b: num) -> float",
+    "@Math.Lerp(a: num, b: num, t: num) -> float",
+    "@Math.Isqrt(n: int) -> int",
+    "@Math.Gcd(a: int, b: int) -> int",
+    "@Math.Gcd(a: bigint, b: bigint) -> bigint",
+    "@Math.Lcm(a: int, b: int) -> int",
+    "@Math.Lcm(a: bigint, b: bigint) -> bigint",
+    "@Math.Factorial(n: int) -> int",
+    "@Math.IsPrime(n: int) -> bool",
+    "@Math.Fib(n: int) -> int",
+    "@Math.Comb(n: int, k: int) -> int",
+    "@Math.Perm(n: int, k: int) -> int",
+    "@Math.Clamp(x: int, lo: int, hi: int) -> int",
+    "@Math.Clamp(x: float, lo: float, hi: float) -> float",
+    "@Math.Mean(items: iter[num]) -> float",
+    "@Math.Median(items: iter[num]) -> float",
+    "@Math.Variance(items: iter[num]) -> float",
+    "@Math.StdDev(items: iter[num]) -> float",
+    "@Math.Product(items: iter[int]) -> int",
+    "@Math.Product(items: iter[float]) -> float",
+    "@Math.ConvertToBase(text: str, from_base: int, to_base: int) -> str",
+    "@Math.Arcsinh(x: num) -> float",
+    "@Math.Arccosh(x: num) -> float",
+    "@Math.Arctanh(x: num) -> float",
+    "@Math.RoundToPower(x: int, power: num) -> int | float",
+    "@Math.RoundToPower(x: float, power: num) -> float"
    ]
   },
   {
@@ -1425,29 +1579,29 @@
    ],
    "values": [],
    "signatures": [
-    "@Os.Exists(str, str) -> bool",
-    "@Os.Exists(str) -> bool",
-    "@Os.IsDir(str) -> bool",
-    "@Os.IsFile(str) -> bool",
-    "@Os.FileSize(str) -> int",
+    "@Os.Exists(path: str, name: str) -> bool",
+    "@Os.Exists(path: str) -> bool",
+    "@Os.IsDir(path: str) -> bool",
+    "@Os.IsFile(path: str) -> bool",
+    "@Os.FileSize(path: str) -> int",
     "@Os.Cwd() -> str",
-    "@Os.ListNames(str) -> list[str]",
-    "@Os.Walk(str) -> list[str]",
-    "@Os.Glob(str) -> list[str]",
-    "@Os.MTime(str) -> float",
-    "@Os.Make(str, str) -> None",
-    "@Os.Remove(str, bool?) -> None",
-    "@Os.MkDir(str) -> None",
-    "@Os.RmDir(str, bool?) -> None",
-    "@Os.Cd(str) -> None",
-    "@Os.Rename(str, str) -> None",
-    "@Os.Env(str) -> str | None",
-    "@Os.SetEnv(str, str) -> None",
-    "@Os.Copy(str, str) -> None",
-    "@Os.Direct(str, str) -> int",
-    "@Os.Console(str) -> int",
-    "@Os.Exec(str) -> str",
-    "@Os.Run(str) -> tuple[str, str, int]"
+    "@Os.ListNames(path: str) -> list[str]",
+    "@Os.Walk(path: str) -> list[str]",
+    "@Os.Glob(pattern: str) -> list[str]",
+    "@Os.MTime(path: str) -> float",
+    "@Os.Make(path: str, name: str) -> None",
+    "@Os.Remove(path: str, missing_ok: bool? = false) -> None",
+    "@Os.MkDir(path: str) -> None",
+    "@Os.RmDir(path: str, missing_ok: bool? = false) -> None",
+    "@Os.Cd(path: str) -> None",
+    "@Os.Rename(src: str, dst: str) -> None",
+    "@Os.Env(name: str) -> str | None",
+    "@Os.SetEnv(name: str, value: str) -> None",
+    "@Os.Copy(src: str, dst: str) -> None",
+    "@Os.Direct(command: str, file: str) -> int",
+    "@Os.Console(command: str) -> int",
+    "@Os.Exec(command: str) -> str",
+    "@Os.Run(command: str) -> tuple[str, str, int]"
    ]
   },
   {
@@ -1509,15 +1663,15 @@
    "values": [],
    "signatures": [
     "@Random.RandFloat() -> float",
-    "@Random.RandChoice(iter[T]) -> T",
-    "@Random.Sample(set[T], int) -> set[T]",
-    "@Random.Sample(str, int) -> str",
-    "@Random.Sample(tuple[T, ...], int) -> tuple[T, ...]",
-    "@Random.Sample(iter[T], int) -> list[T]",
-    "@Random.Seed(int) -> None",
-    "@Random.Shuffle(list[T]) -> list[T]",
-    "@Random.Shuffle(str) -> str",
-    "@Random.Shuffle(tuple[T, ...]) -> tuple[T, ...]"
+    "@Random.RandChoice(items: iter[T]) -> T",
+    "@Random.Sample(items: set[T], k: int) -> set[T]",
+    "@Random.Sample(items: str, k: int) -> str",
+    "@Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]",
+    "@Random.Sample(items: iter[T], k: int) -> list[T]",
+    "@Random.Seed(seed: int) -> None",
+    "@Random.Shuffle(items: list[T]) -> list[T]",
+    "@Random.Shuffle(items: str) -> str",
+    "@Random.Shuffle(items: tuple[T, ...]) -> tuple[T, ...]"
    ],
    "classes": [
     {
@@ -1768,18 +1922,18 @@
    ],
    "values": [],
    "signatures": [
-    "@Regex.match(str, str | file) -> bool",
-    "@Regex.search(str, str | file) -> list[str]",
-    "@Regex.find_all(str, str | file) -> list[str]",
-    "@Regex.replace(str, str | file, str) -> str",
-    "@Regex.span(str, str | file, int?) -> list[int]",
-    "@Regex.spans(str, str | file) -> list[list[int]]",
-    "@Regex.find_iter(str, str | file) -> list[list[str]]",
-    "@Regex.named(str, str | file) -> dict[str, str]",
-    "@Regex.count(str, str | file) -> int",
-    "@Regex.split(str, str | file, int?) -> list[str]",
-    "@Regex.escape(str) -> str",
-    "@Regex.replace_with(str, str | file, function[(list[str]) -> str]) -> str"
+    "@Regex.match(pattern: str, subject: str | file) -> bool",
+    "@Regex.search(pattern: str, subject: str | file) -> list[str]",
+    "@Regex.find_all(pattern: str, subject: str | file) -> list[str]",
+    "@Regex.replace(pattern: str, subject: str | file, repl: str) -> str",
+    "@Regex.span(pattern: str, subject: str | file, start: int? = 0) -> list[int]",
+    "@Regex.spans(pattern: str, subject: str | file) -> list[list[int]]",
+    "@Regex.find_iter(pattern: str, subject: str | file) -> list[list[str]]",
+    "@Regex.named(pattern: str, subject: str | file) -> dict[str, str]",
+    "@Regex.count(pattern: str, subject: str | file) -> int",
+    "@Regex.split(pattern: str, subject: str | file, max_splits: int?) -> list[str]",
+    "@Regex.escape(text: str) -> str",
+    "@Regex.replace_with(pattern: str, subject: str | file, fn: function[(list[str]) -> str]) -> str"
    ]
   },
   {
@@ -1907,13 +2061,13 @@
     }
    ],
    "signatures": [
-    "@System.Exit(int?) -> None",
+    "@System.Exit(code: int?) -> None",
     "@System.Args() -> list[str]",
     "@System.Argv() -> list[str]",
     "@System.ProcessId() -> int",
     "@System.Platform() -> str",
-    "@System.Color(str, str) -> str",
-    "@System.Beep(num, num) -> None",
+    "@System.Color(text: str, color: str) -> str",
+    "@System.Beep(freq: num, ms: num) -> None",
     "@System.ReadKey() -> str"
    ]
   },
@@ -2083,13 +2237,13 @@
    ],
    "values": [],
    "signatures": [
-    "@Time.Sleep(num) -> None",
+    "@Time.Sleep(seconds: num) -> None",
     "@Time.Now() -> float",
     "@Time.Clock() -> float",
-    "@Time.Format(num, str) -> str",
-    "@Time.Local(num) -> dict[str, int]",
-    "@Time.Parse(str, str) -> float",
-    "@Time.UtcOffset(num) -> int"
+    "@Time.Format(time: num, pattern: str) -> str",
+    "@Time.Local(time: num) -> dict[str, int]",
+    "@Time.Parse(text: str, pattern: str) -> float",
+    "@Time.UtcOffset(time: num) -> int"
    ],
    "classes": [
     {
@@ -2560,8 +2714,8 @@
    ],
    "values": [],
    "signatures": [
-    "@Process.run(list[str], str?, str?, num?, list[str]?) -> tuple[str, str, int]",
-    "@Process.which(str) -> str | None"
+    "@Process.run(args: list[str], input: str? = \"\", cwd: str? = \"\", timeout: num? = 0.0, env: list[str]?) -> tuple[str, str, int]",
+    "@Process.which(name: str) -> str | None"
    ],
    "classes": [
     {
@@ -2672,7 +2826,13 @@
       },
       {
        "name": "close",
-       "params": [],
+       "params": [
+        {
+         "name": "grace",
+         "type": "float",
+         "optional": true
+        }
+       ],
        "returns": "None",
        "doc": ""
       }
@@ -2725,13 +2885,13 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Hash.sha256(str) -> str",
-    "@Hash.sha1(str) -> str",
-    "@Hash.md5(str) -> str",
-    "@Hash.fast(str) -> int",
-    "@Hash.crc32(str) -> int",
-    "@Hash.sha256_file(str) -> str",
-    "@Hash.md5_file(str) -> str"
+    "@Hash.sha256(text: str) -> str",
+    "@Hash.sha1(text: str) -> str",
+    "@Hash.md5(text: str) -> str",
+    "@Hash.fast(text: str) -> int",
+    "@Hash.crc32(text: str) -> int",
+    "@Hash.sha256_file(path: str) -> str",
+    "@Hash.md5_file(path: str) -> str"
    ]
   },
   {
@@ -2740,12 +2900,12 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Encoding.base64_encode(str, bool?) -> str",
-    "@Encoding.base64_decode(str) -> str",
-    "@Encoding.hex_encode(str) -> str",
-    "@Encoding.hex_decode(str) -> str",
-    "@Encoding.url_encode(str) -> str",
-    "@Encoding.url_decode(str) -> str"
+    "@Encoding.base64_encode(text: str, url_safe: bool? = false) -> str",
+    "@Encoding.base64_decode(text: str) -> str",
+    "@Encoding.hex_encode(text: str) -> str",
+    "@Encoding.hex_decode(text: str) -> str",
+    "@Encoding.url_encode(text: str) -> str",
+    "@Encoding.url_decode(text: str) -> str"
    ]
   },
   {
@@ -2754,8 +2914,8 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Csv.parse(str, str?) -> list[list[str]]",
-    "@Csv.stringify(list[list[str]], str?) -> str"
+    "@Csv.parse(text: str, separator: str? = \",\") -> list[list[str]]",
+    "@Csv.stringify(rows: list[list[str]], separator: str? = \",\") -> str"
    ]
   },
   {
@@ -2764,8 +2924,8 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Json.parse(str) -> json",
-    "@Json.stringify(json, int?) -> str"
+    "@Json.parse(text: str) -> json",
+    "@Json.stringify(data: json, indent: int?) -> str"
    ]
   },
   {
@@ -2774,13 +2934,13 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Itertools.chain(list[list[T]]) -> list[T]",
-    "@Itertools.product(list[T], list[U]) -> list[tuple[T, U]]",
-    "@Itertools.zip_longest(list[T], list[T], T) -> list[tuple[T, T]]",
-    "@Itertools.combinations(list[T], int) -> list[list[T]]",
-    "@Itertools.permutations(list[T], int?) -> list[list[T]]",
-    "@Itertools.windows(list[T], int) -> list[list[T]]",
-    "@Itertools.group_runs(list[T]) -> list[list[T]]"
+    "@Itertools.chain(lists: list[list[T]]) -> list[T]",
+    "@Itertools.product(a: list[T], b: list[U]) -> list[tuple[T, U]]",
+    "@Itertools.zip_longest(a: list[T], b: list[T], fill: T = \" \") -> list[tuple[T, T]]",
+    "@Itertools.combinations(items: list[T], k: int) -> list[list[T]]",
+    "@Itertools.permutations(items: list[T], k: int?) -> list[list[T]]",
+    "@Itertools.windows(items: list[T], n: int) -> list[list[T]]",
+    "@Itertools.group_runs(items: list[T]) -> list[list[T]]"
    ]
   },
   {
@@ -2789,10 +2949,10 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Collections.counter(list[T]) -> dict[T, int]",
-    "@Collections.most_common(dict[T, int], int?) -> list[tuple[T, int]]",
-    "@Collections.bisect_left(list[T], T) -> int",
-    "@Collections.bisect_right(list[T], T) -> int"
+    "@Collections.counter(items: list[T]) -> dict[T, int]",
+    "@Collections.most_common(counts: dict[T, int], n: int?) -> list[tuple[T, int]]",
+    "@Collections.bisect_left(items: list[T], value: T) -> int",
+    "@Collections.bisect_right(items: list[T], value: T) -> int"
    ],
    "classes": [
     {
@@ -3645,37 +3805,37 @@
    "functions": [],
    "values": [],
    "signatures": [
-    "@Ffi.alloc(int) -> ptr",
-    "@Ffi.free(ptr) -> None",
-    "@Ffi.offset(ptr, int) -> ptr",
-    "@Ffi.sizeof(str) -> uint64",
-    "@Ffi.read_bytes(ptr, int) -> bytes",
-    "@Ffi.write_bytes(ptr, int, bytes) -> None",
-    "@Ffi.cstr(ptr) -> str",
+    "@Ffi.alloc(size: int) -> ptr",
+    "@Ffi.free(ptr: ptr) -> None",
+    "@Ffi.offset(ptr: ptr, n: int) -> ptr",
+    "@Ffi.sizeof(type: str) -> uint64",
+    "@Ffi.read_bytes(ptr: ptr, n: int) -> bytes",
+    "@Ffi.write_bytes(ptr: ptr, offset: int, data: bytes) -> None",
+    "@Ffi.cstr(ptr: ptr) -> str",
     "@Ffi.errno() -> int32",
-    "@Ffi.strerror(int) -> str",
-    "@Ffi.read_int8(ptr, int) -> int8",
-    "@Ffi.write_int8(ptr, int, int8) -> None",
-    "@Ffi.read_int16(ptr, int) -> int16",
-    "@Ffi.write_int16(ptr, int, int16) -> None",
-    "@Ffi.read_int32(ptr, int) -> int32",
-    "@Ffi.write_int32(ptr, int, int32) -> None",
-    "@Ffi.read_int64(ptr, int) -> int64",
-    "@Ffi.write_int64(ptr, int, int64) -> None",
-    "@Ffi.read_uint8(ptr, int) -> uint8",
-    "@Ffi.write_uint8(ptr, int, uint8) -> None",
-    "@Ffi.read_uint16(ptr, int) -> uint16",
-    "@Ffi.write_uint16(ptr, int, uint16) -> None",
-    "@Ffi.read_uint32(ptr, int) -> uint32",
-    "@Ffi.write_uint32(ptr, int, uint32) -> None",
-    "@Ffi.read_uint64(ptr, int) -> uint64",
-    "@Ffi.write_uint64(ptr, int, uint64) -> None",
-    "@Ffi.read_float32(ptr, int) -> float32",
-    "@Ffi.write_float32(ptr, int, float32) -> None",
-    "@Ffi.read_float64(ptr, int) -> float64",
-    "@Ffi.write_float64(ptr, int, float64) -> None",
-    "@Ffi.read_ptr(ptr, int) -> ptr",
-    "@Ffi.write_ptr(ptr, int, ptr) -> None"
+    "@Ffi.strerror(code: int) -> str",
+    "@Ffi.read_int8(ptr: ptr, offset: int) -> int8",
+    "@Ffi.write_int8(ptr: ptr, offset: int, value: int8) -> None",
+    "@Ffi.read_int16(ptr: ptr, offset: int) -> int16",
+    "@Ffi.write_int16(ptr: ptr, offset: int, value: int16) -> None",
+    "@Ffi.read_int32(ptr: ptr, offset: int) -> int32",
+    "@Ffi.write_int32(ptr: ptr, offset: int, value: int32) -> None",
+    "@Ffi.read_int64(ptr: ptr, offset: int) -> int64",
+    "@Ffi.write_int64(ptr: ptr, offset: int, value: int64) -> None",
+    "@Ffi.read_uint8(ptr: ptr, offset: int) -> uint8",
+    "@Ffi.write_uint8(ptr: ptr, offset: int, value: uint8) -> None",
+    "@Ffi.read_uint16(ptr: ptr, offset: int) -> uint16",
+    "@Ffi.write_uint16(ptr: ptr, offset: int, value: uint16) -> None",
+    "@Ffi.read_uint32(ptr: ptr, offset: int) -> uint32",
+    "@Ffi.write_uint32(ptr: ptr, offset: int, value: uint32) -> None",
+    "@Ffi.read_uint64(ptr: ptr, offset: int) -> uint64",
+    "@Ffi.write_uint64(ptr: ptr, offset: int, value: uint64) -> None",
+    "@Ffi.read_float32(ptr: ptr, offset: int) -> float32",
+    "@Ffi.write_float32(ptr: ptr, offset: int, value: float32) -> None",
+    "@Ffi.read_float64(ptr: ptr, offset: int) -> float64",
+    "@Ffi.write_float64(ptr: ptr, offset: int, value: float64) -> None",
+    "@Ffi.read_ptr(ptr: ptr, offset: int) -> ptr",
+    "@Ffi.write_ptr(ptr: ptr, offset: int, value: ptr) -> None"
    ]
   }
  ],
@@ -3694,7 +3854,7 @@
     "recv": "bytes",
     "name": "append",
     "params": [
-     "uint8"
+     "value: uint8"
     ],
     "returns": "self",
     "mutates": true
@@ -3703,7 +3863,7 @@
     "recv": "bytes",
     "name": "extend",
     "params": [
-     "bytes"
+     "items: bytes"
     ],
     "returns": "self",
     "mutates": true
@@ -3712,7 +3872,7 @@
     "recv": "bytes",
     "name": "extend",
     "params": [
-     "iter[uint8]"
+     "items: iter[uint8]"
     ],
     "returns": "self",
     "mutates": true
@@ -3721,8 +3881,8 @@
     "recv": "bytes",
     "name": "insert",
     "params": [
-     "int",
-     "uint8"
+     "index: int",
+     "value: uint8"
     ],
     "returns": "self",
     "mutates": true
@@ -3731,7 +3891,7 @@
     "recv": "bytes",
     "name": "remove",
     "params": [
-     "uint8"
+     "value: uint8"
     ],
     "returns": "self",
     "mutates": true
@@ -3747,7 +3907,7 @@
     "recv": "bytes",
     "name": "pop",
     "params": [
-     "int"
+     "index: int"
     ],
     "returns": "uint8",
     "mutates": true
@@ -3770,7 +3930,7 @@
     "recv": "bytes",
     "name": "reverse",
     "params": [
-     "bool"
+     "mutate: bool = true"
     ],
     "returns": "self",
     "mutates": true
@@ -3786,7 +3946,7 @@
     "recv": "bytes",
     "name": "sort",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "self",
     "mutates": true
@@ -3795,8 +3955,8 @@
     "recv": "bytes",
     "name": "sort",
     "params": [
-     "bool",
-     "bool"
+     "reverse: bool = false",
+     "mutate: bool = true"
     ],
     "returns": "self",
     "mutates": true
@@ -3805,7 +3965,7 @@
     "recv": "bytes",
     "name": "find",
     "params": [
-     "uint8"
+     "value: uint8"
     ],
     "returns": "int",
     "mutates": false
@@ -3814,7 +3974,7 @@
     "recv": "bytes",
     "name": "find",
     "params": [
-     "bytes"
+     "value: bytes"
     ],
     "returns": "int",
     "mutates": false
@@ -3823,7 +3983,7 @@
     "recv": "bytes",
     "name": "index",
     "params": [
-     "uint8"
+     "value: uint8"
     ],
     "returns": "int",
     "mutates": false
@@ -3832,7 +3992,7 @@
     "recv": "bytes",
     "name": "index",
     "params": [
-     "bytes"
+     "value: bytes"
     ],
     "returns": "int",
     "mutates": false
@@ -3841,7 +4001,7 @@
     "recv": "bytes",
     "name": "count",
     "params": [
-     "uint8"
+     "value: uint8"
     ],
     "returns": "int",
     "mutates": false
@@ -3850,7 +4010,7 @@
     "recv": "bytes",
     "name": "count",
     "params": [
-     "bytes"
+     "value: bytes"
     ],
     "returns": "int",
     "mutates": false
@@ -3882,7 +4042,7 @@
     "recv": "dict[K, V]",
     "name": "select",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "dict[K, V]",
     "mutates": false
@@ -3891,7 +4051,7 @@
     "recv": "dict[K, V]",
     "name": "reject",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "dict[K, V]",
     "mutates": false
@@ -3900,7 +4060,7 @@
     "recv": "dict[K, V]",
     "name": "partition",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "list[dict[K, V]]",
     "mutates": false
@@ -3909,7 +4069,7 @@
     "recv": "dict[K, V]",
     "name": "map",
     "params": [
-     "function[(K) -> U]"
+     "fn: function[(K) -> U]"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -3918,7 +4078,7 @@
     "recv": "dict[K, V]",
     "name": "find",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "K | None",
     "mutates": false
@@ -3927,7 +4087,7 @@
     "recv": "dict[K, V]",
     "name": "All_Of",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -3936,7 +4096,7 @@
     "recv": "dict[K, V]",
     "name": "Any_Of",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -3945,7 +4105,7 @@
     "recv": "dict[K, V]",
     "name": "None_Of",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -3954,7 +4114,7 @@
     "recv": "dict[K, V]",
     "name": "One_Of",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -3963,7 +4123,7 @@
     "recv": "dict[K, V]",
     "name": "get",
     "params": [
-     "K"
+     "key: K"
     ],
     "returns": "V | None",
     "mutates": false
@@ -3972,8 +4132,8 @@
     "recv": "dict[K, V]",
     "name": "get",
     "params": [
-     "K",
-     "V"
+     "key: K",
+     "default: V"
     ],
     "returns": "V",
     "mutates": false
@@ -3982,8 +4142,8 @@
     "recv": "dict[K, V]",
     "name": "get_default",
     "params": [
-     "K",
-     "V"
+     "key: K",
+     "default: V"
     ],
     "returns": "V",
     "mutates": true
@@ -3999,7 +4159,7 @@
     "recv": "dict[K, V]",
     "name": "update",
     "params": [
-     "dict[K, V]"
+     "other: dict[K, V]"
     ],
     "returns": "self",
     "mutates": true
@@ -4008,7 +4168,7 @@
     "recv": "dict[K, V]",
     "name": "pop",
     "params": [
-     "K"
+     "key: K"
     ],
     "returns": "V",
     "mutates": true
@@ -4024,7 +4184,7 @@
     "recv": "dict[K, V]",
     "name": "merge",
     "params": [
-     "dict[K, V]"
+     "other: dict[K, V]"
     ],
     "returns": "self",
     "mutates": true
@@ -4033,8 +4193,8 @@
     "recv": "dict[K, V]",
     "name": "get_or_insert",
     "params": [
-     "K",
-     "V"
+     "key: K",
+     "default: V"
     ],
     "returns": "V",
     "mutates": true
@@ -4071,7 +4231,7 @@
     "recv": "dict[K, V]",
     "name": "count",
     "params": [
-     "function[(K, V) -> bool]"
+     "fn: function[(K, V) -> bool]"
     ],
     "returns": "int",
     "mutates": false
@@ -4080,7 +4240,7 @@
     "recv": "dict[K, V]",
     "name": "all",
     "params": [
-     "function[(K, V) -> bool]"
+     "fn: function[(K, V) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -4089,7 +4249,7 @@
     "recv": "dict[K, V]",
     "name": "any",
     "params": [
-     "function[(K, V) -> bool]"
+     "fn: function[(K, V) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -4098,7 +4258,7 @@
     "recv": "dict[K, V]",
     "name": "filter_keys",
     "params": [
-     "function[(K) -> bool]"
+     "fn: function[(K) -> bool]"
     ],
     "returns": "dict[K, V]",
     "mutates": false
@@ -4107,7 +4267,7 @@
     "recv": "dict[K, V]",
     "name": "filter_values",
     "params": [
-     "function[(V) -> bool]"
+     "fn: function[(V) -> bool]"
     ],
     "returns": "dict[K, V]",
     "mutates": false
@@ -4116,7 +4276,7 @@
     "recv": "dict[K, V]",
     "name": "find_key",
     "params": [
-     "V"
+     "value: V"
     ],
     "returns": "K | None",
     "mutates": false
@@ -4125,7 +4285,7 @@
     "recv": "dict[K, V]",
     "name": "has_key",
     "params": [
-     "K"
+     "key: K"
     ],
     "returns": "bool",
     "mutates": false
@@ -4134,7 +4294,7 @@
     "recv": "dict[K, V]",
     "name": "has_value",
     "params": [
-     "V"
+     "value: V"
     ],
     "returns": "bool",
     "mutates": false
@@ -4171,7 +4331,7 @@
     "recv": "dict[K, V]",
     "name": "map_keys",
     "params": [
-     "function[(K) -> U]"
+     "fn: function[(K) -> U]"
     ],
     "returns": "dict[U, V]",
     "mutates": false
@@ -4180,7 +4340,7 @@
     "recv": "dict[K, V]",
     "name": "map_values",
     "params": [
-     "function[(V) -> U]"
+     "fn: function[(V) -> U]"
     ],
     "returns": "dict[K, U]",
     "mutates": false
@@ -4189,8 +4349,8 @@
     "recv": "dict[K, V]",
     "name": "merge_with",
     "params": [
-     "dict[K, V]",
-     "function[(V, V) -> V]"
+     "other: dict[K, V]",
+     "fn: function[(V, V) -> V]"
     ],
     "returns": "self",
     "mutates": true
@@ -4206,7 +4366,7 @@
     "recv": "dict[K, V]",
     "name": "sorted_by_value",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "list[tuple[K, V]]",
     "mutates": false
@@ -4222,7 +4382,7 @@
     "recv": "dict[K, V]",
     "name": "sorted_keys",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "list[K]",
     "mutates": false
@@ -4247,7 +4407,7 @@
     "recv": "file",
     "name": "write",
     "params": [
-     "any"
+     "data: any"
     ],
     "returns": "None",
     "mutates": false
@@ -4256,8 +4416,8 @@
     "recv": "file",
     "name": "write",
     "params": [
-     "any",
-     "bool"
+     "data: any",
+     "flush: bool"
     ],
     "returns": "None",
     "mutates": false
@@ -4287,7 +4447,7 @@
     "recv": "file",
     "name": "read_lines",
     "params": [
-     "bool"
+     "keep_ends: bool = false"
     ],
     "returns": "list[str]",
     "mutates": false
@@ -4310,7 +4470,7 @@
     "recv": "file",
     "name": "seek",
     "params": [
-     "int"
+     "offset: int"
     ],
     "returns": "int",
     "mutates": false
@@ -4319,8 +4479,8 @@
     "recv": "file",
     "name": "seek",
     "params": [
-     "int",
-     "int"
+     "offset: int",
+     "whence: int"
     ],
     "returns": "int",
     "mutates": false
@@ -4364,7 +4524,7 @@
     "recv": "file",
     "name": "read_line",
     "params": [
-     "bool"
+     "keep_end: bool = false"
     ],
     "returns": "str | None",
     "mutates": false
@@ -4380,7 +4540,7 @@
     "recv": "file",
     "name": "read_bytes",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "bytes",
     "mutates": false
@@ -4396,7 +4556,7 @@
     "recv": "file",
     "name": "read_raw",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "str",
     "mutates": false
@@ -4405,7 +4565,7 @@
     "recv": "file",
     "name": "write_bytes",
     "params": [
-     "str"
+     "data: str"
     ],
     "returns": "int",
     "mutates": false
@@ -4414,7 +4574,7 @@
     "recv": "file",
     "name": "write_bytes",
     "params": [
-     "list[int]"
+     "data: list[int]"
     ],
     "returns": "int",
     "mutates": false
@@ -4423,7 +4583,7 @@
     "recv": "file",
     "name": "write_bytes",
     "params": [
-     "bytes"
+     "data: bytes"
     ],
     "returns": "int",
     "mutates": false
@@ -4439,7 +4599,7 @@
     "recv": "file",
     "name": "truncate",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "None",
     "mutates": false
@@ -4476,7 +4636,7 @@
     "recv": "file",
     "name": "set_permissions",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "None",
     "mutates": false
@@ -4485,7 +4645,7 @@
     "recv": "file",
     "name": "add_permissions",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "None",
     "mutates": false
@@ -4494,7 +4654,7 @@
     "recv": "file",
     "name": "remove_permissions",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "None",
     "mutates": false
@@ -4517,7 +4677,7 @@
     "recv": "file",
     "name": "set_owner",
     "params": [
-     "int"
+     "user: int"
     ],
     "returns": "None",
     "mutates": false
@@ -4526,8 +4686,8 @@
     "recv": "file",
     "name": "set_owner",
     "params": [
-     "int",
-     "int"
+     "user: int",
+     "group: int"
     ],
     "returns": "None",
     "mutates": false
@@ -4543,7 +4703,7 @@
     "recv": "file",
     "name": "set_modified_time",
     "params": [
-     "num"
+     "time: num"
     ],
     "returns": "None",
     "mutates": false
@@ -4552,7 +4712,7 @@
     "recv": "file",
     "name": "copy_to",
     "params": [
-     "str | path"
+     "dest: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -4561,8 +4721,8 @@
     "recv": "file",
     "name": "copy_to",
     "params": [
-     "str | path",
-     "bool"
+     "dest: str | path",
+     "overwrite: bool = false"
     ],
     "returns": "path",
     "mutates": false
@@ -4571,7 +4731,7 @@
     "recv": "file",
     "name": "move_to",
     "params": [
-     "str | path"
+     "dest: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -4589,7 +4749,7 @@
     "recv": "fixed",
     "name": "wrapping_add",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4598,7 +4758,7 @@
     "recv": "fixed",
     "name": "checked_add",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self | None",
     "mutates": false
@@ -4607,7 +4767,7 @@
     "recv": "fixed",
     "name": "saturating_add",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4616,7 +4776,7 @@
     "recv": "fixed",
     "name": "overflowing_add",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "tuple[self, bool]",
     "mutates": false
@@ -4625,7 +4785,7 @@
     "recv": "fixed",
     "name": "wrapping_sub",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4634,7 +4794,7 @@
     "recv": "fixed",
     "name": "checked_sub",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self | None",
     "mutates": false
@@ -4643,7 +4803,7 @@
     "recv": "fixed",
     "name": "saturating_sub",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4652,7 +4812,7 @@
     "recv": "fixed",
     "name": "overflowing_sub",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "tuple[self, bool]",
     "mutates": false
@@ -4661,7 +4821,7 @@
     "recv": "fixed",
     "name": "wrapping_mul",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4670,7 +4830,7 @@
     "recv": "fixed",
     "name": "checked_mul",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self | None",
     "mutates": false
@@ -4679,7 +4839,7 @@
     "recv": "fixed",
     "name": "saturating_mul",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4688,7 +4848,7 @@
     "recv": "fixed",
     "name": "overflowing_mul",
     "params": [
-     "self"
+     "other: self"
     ],
     "returns": "tuple[self, bool]",
     "mutates": false
@@ -4725,7 +4885,7 @@
     "recv": "fixed",
     "name": "wrapping_shl",
     "params": [
-     "any"
+     "bits: any"
     ],
     "returns": "self",
     "mutates": false
@@ -4734,7 +4894,7 @@
     "recv": "fixed",
     "name": "checked_shl",
     "params": [
-     "any"
+     "bits: any"
     ],
     "returns": "self | None",
     "mutates": false
@@ -4743,7 +4903,7 @@
     "recv": "fixed",
     "name": "overflowing_shl",
     "params": [
-     "any"
+     "bits: any"
     ],
     "returns": "tuple[self, bool]",
     "mutates": false
@@ -4817,7 +4977,7 @@
     "recv": "float",
     "name": "round",
     "params": [
-     "int"
+     "digits: int"
     ],
     "returns": "float",
     "mutates": false
@@ -4826,8 +4986,8 @@
     "recv": "num",
     "name": "clamp",
     "params": [
-     "self",
-     "self"
+     "lo: self",
+     "hi: self"
     ],
     "returns": "self",
     "mutates": false
@@ -4864,7 +5024,7 @@
     "recv": "num",
     "name": "base",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "str",
     "mutates": false
@@ -4880,7 +5040,7 @@
     "recv": "num",
     "name": "gcd",
     "params": [
-     "int"
+     "other: int"
     ],
     "returns": "int",
     "mutates": false
@@ -4889,7 +5049,7 @@
     "recv": "num",
     "name": "lcm",
     "params": [
-     "int"
+     "other: int"
     ],
     "returns": "int",
     "mutates": false
@@ -4898,8 +5058,8 @@
     "recv": "num",
     "name": "is_between",
     "params": [
-     "num",
-     "num"
+     "lo: num",
+     "hi: num"
     ],
     "returns": "bool",
     "mutates": false
@@ -4950,8 +5110,8 @@
     "recv": "num",
     "name": "lerp",
     "params": [
-     "num",
-     "num"
+     "a: num",
+     "b: num"
     ],
     "returns": "float",
     "mutates": false
@@ -4960,7 +5120,7 @@
     "recv": "num",
     "name": "percent_of",
     "params": [
-     "num"
+     "total: num"
     ],
     "returns": "float",
     "mutates": false
@@ -4969,7 +5129,7 @@
     "recv": "float",
     "name": "pow",
     "params": [
-     "num"
+     "exp: num"
     ],
     "returns": "float",
     "mutates": false
@@ -4992,7 +5152,7 @@
     "recv": "num",
     "name": "to_base",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "str",
     "mutates": false
@@ -5029,7 +5189,7 @@
     "recv": "num",
     "name": "to_string",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "str",
     "mutates": false
@@ -5089,7 +5249,7 @@
     "recv": "int",
     "name": "round",
     "params": [
-     "int"
+     "digits: int"
     ],
     "returns": "int",
     "mutates": false
@@ -5098,8 +5258,8 @@
     "recv": "num",
     "name": "clamp",
     "params": [
-     "self",
-     "self"
+     "lo: self",
+     "hi: self"
     ],
     "returns": "self",
     "mutates": false
@@ -5136,7 +5296,7 @@
     "recv": "num",
     "name": "base",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "str",
     "mutates": false
@@ -5145,7 +5305,7 @@
     "recv": "int",
     "name": "divmod",
     "params": [
-     "int"
+     "other: int"
     ],
     "returns": "tuple[int, int]",
     "mutates": false
@@ -5161,7 +5321,7 @@
     "recv": "num",
     "name": "gcd",
     "params": [
-     "int"
+     "other: int"
     ],
     "returns": "int",
     "mutates": false
@@ -5170,7 +5330,7 @@
     "recv": "num",
     "name": "lcm",
     "params": [
-     "int"
+     "other: int"
     ],
     "returns": "int",
     "mutates": false
@@ -5179,8 +5339,8 @@
     "recv": "num",
     "name": "is_between",
     "params": [
-     "num",
-     "num"
+     "lo: num",
+     "hi: num"
     ],
     "returns": "bool",
     "mutates": false
@@ -5231,8 +5391,8 @@
     "recv": "num",
     "name": "lerp",
     "params": [
-     "num",
-     "num"
+     "a: num",
+     "b: num"
     ],
     "returns": "float",
     "mutates": false
@@ -5241,7 +5401,7 @@
     "recv": "num",
     "name": "percent_of",
     "params": [
-     "num"
+     "total: num"
     ],
     "returns": "float",
     "mutates": false
@@ -5250,7 +5410,7 @@
     "recv": "int",
     "name": "pow",
     "params": [
-     "int"
+     "exp: int"
     ],
     "returns": "int",
     "mutates": false
@@ -5273,7 +5433,7 @@
     "recv": "int",
     "name": "times",
     "params": [
-     "function[(int) -> None]"
+     "fn: function[(int) -> None]"
     ],
     "returns": "int",
     "mutates": false
@@ -5282,7 +5442,7 @@
     "recv": "num",
     "name": "to_base",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "str",
     "mutates": false
@@ -5319,7 +5479,7 @@
     "recv": "num",
     "name": "to_string",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "str",
     "mutates": false
@@ -5330,7 +5490,7 @@
     "recv": "list[T]",
     "name": "get",
     "params": [
-     "int"
+     "index: int"
     ],
     "returns": "T | None",
     "mutates": false
@@ -5339,8 +5499,8 @@
     "recv": "list[T]",
     "name": "get",
     "params": [
-     "int",
-     "T"
+     "index: int",
+     "default: T"
     ],
     "returns": "T",
     "mutates": false
@@ -5349,7 +5509,7 @@
     "recv": "seq[T]",
     "name": "count",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "int",
     "mutates": false
@@ -5358,7 +5518,7 @@
     "recv": "seq[T]",
     "name": "index",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "int",
     "mutates": false
@@ -5444,7 +5604,7 @@
     "recv": "seq[T]",
     "name": "sorted",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "self",
     "mutates": false
@@ -5460,7 +5620,7 @@
     "recv": "seq[T]",
     "name": "join",
     "params": [
-     "str"
+     "sep: str"
     ],
     "returns": "str",
     "mutates": false
@@ -5497,7 +5657,7 @@
     "recv": "seq[T]",
     "name": "contains",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "bool",
     "mutates": false
@@ -5506,7 +5666,7 @@
     "recv": "seq[T]",
     "name": "contains_all",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5515,7 +5675,7 @@
     "recv": "seq[T]",
     "name": "contains_any",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5524,7 +5684,7 @@
     "recv": "seq[T]",
     "name": "starts_with",
     "params": [
-     "iter[T]"
+     "prefix: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5533,7 +5693,7 @@
     "recv": "seq[T]",
     "name": "ends_with",
     "params": [
-     "iter[T]"
+     "suffix: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5563,7 +5723,7 @@
     "recv": "seq[T]",
     "name": "all",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5572,7 +5732,7 @@
     "recv": "seq[T]",
     "name": "any",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5581,7 +5741,7 @@
     "recv": "seq[T]",
     "name": "none",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5590,7 +5750,7 @@
     "recv": "seq[T]",
     "name": "All_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5599,7 +5759,7 @@
     "recv": "seq[T]",
     "name": "Any_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5608,7 +5768,7 @@
     "recv": "seq[T]",
     "name": "None_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5617,7 +5777,7 @@
     "recv": "seq[T]",
     "name": "One_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -5626,7 +5786,7 @@
     "recv": "seq[T]",
     "name": "binary_search",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "int",
     "mutates": false
@@ -5635,7 +5795,7 @@
     "recv": "seq[T]",
     "name": "find",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "T | None",
     "mutates": false
@@ -5644,7 +5804,7 @@
     "recv": "seq[T]",
     "name": "find_index",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "int",
     "mutates": false
@@ -5653,7 +5813,7 @@
     "recv": "seq[T]",
     "name": "find_last",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "int",
     "mutates": false
@@ -5662,7 +5822,7 @@
     "recv": "seq[T]",
     "name": "index_of_all",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "list[int]",
     "mutates": false
@@ -5671,7 +5831,7 @@
     "recv": "seq[T]",
     "name": "max_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "T",
     "mutates": false
@@ -5680,7 +5840,7 @@
     "recv": "seq[T]",
     "name": "min_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "T",
     "mutates": false
@@ -5689,7 +5849,7 @@
     "recv": "seq[T]",
     "name": "sum_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "U",
     "mutates": false
@@ -5698,7 +5858,7 @@
     "recv": "seq[T]",
     "name": "count_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "dict[U, int]",
     "mutates": false
@@ -5707,7 +5867,7 @@
     "recv": "seq[T]",
     "name": "group_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "dict[U, list[T]]",
     "mutates": false
@@ -5716,8 +5876,8 @@
     "recv": "seq[T]",
     "name": "fold",
     "params": [
-     "U",
-     "function[(U, T) -> U]"
+     "init: U",
+     "fn: function[(U, T) -> U]"
     ],
     "returns": "U",
     "mutates": false
@@ -5726,7 +5886,7 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "function[(T, T) -> T]"
+     "fn: function[(T, T) -> T]"
     ],
     "returns": "T",
     "mutates": false
@@ -5735,8 +5895,8 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "U",
-     "function[(U, T) -> U]"
+     "init: U",
+     "fn: function[(U, T) -> U]"
     ],
     "returns": "U",
     "mutates": false
@@ -5745,8 +5905,8 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "function[(T, T) -> T]",
-     "T"
+     "init: function[(T, T) -> T]",
+     "fn: T"
     ],
     "returns": "T",
     "mutates": false
@@ -5755,8 +5915,8 @@
     "recv": "list[T]",
     "name": "scan",
     "params": [
-     "function[(U, T) -> U]",
-     "U"
+     "fn: function[(U, T) -> U]",
+     "init: U"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -5765,7 +5925,7 @@
     "recv": "seq[T]",
     "name": "each",
     "params": [
-     "function[(T) -> None]"
+     "fn: function[(T) -> None]"
     ],
     "returns": "self",
     "mutates": false
@@ -5795,7 +5955,7 @@
     "recv": "list[T]",
     "name": "chunk",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "list[list[T]]",
     "mutates": false
@@ -5804,7 +5964,7 @@
     "recv": "list[T]",
     "name": "partition",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[list[T]]",
     "mutates": false
@@ -5834,7 +5994,7 @@
     "recv": "list[T]",
     "name": "enumerate",
     "params": [
-     "int"
+     "start: int"
     ],
     "returns": "list[tuple[int, T]]",
     "mutates": false
@@ -5850,7 +6010,7 @@
     "recv": "list[T]",
     "name": "windows",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "list[list[T]]",
     "mutates": false
@@ -5859,7 +6019,7 @@
     "recv": "list[T]",
     "name": "sample",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5882,7 +6042,7 @@
     "recv": "list[T]",
     "name": "zip",
     "params": [
-     "iter[U]"
+     "other: iter[U]"
     ],
     "returns": "list[tuple[T, U]]",
     "mutates": false
@@ -5905,7 +6065,7 @@
     "recv": "list[T]",
     "name": "sorted_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5921,7 +6081,7 @@
     "recv": "list[T]",
     "name": "map",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -5930,7 +6090,7 @@
     "recv": "list[T]",
     "name": "flat_map",
     "params": [
-     "function[(T) -> list[U]]"
+     "fn: function[(T) -> list[U]]"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -5939,7 +6099,7 @@
     "recv": "list[T]",
     "name": "select",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5948,7 +6108,7 @@
     "recv": "list[T]",
     "name": "reject",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5957,7 +6117,7 @@
     "recv": "list[T]",
     "name": "filter",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5966,7 +6126,7 @@
     "recv": "list[T]",
     "name": "take",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5975,7 +6135,7 @@
     "recv": "list[T]",
     "name": "drop",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5984,7 +6144,7 @@
     "recv": "list[T]",
     "name": "take_while",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -5993,7 +6153,7 @@
     "recv": "list[T]",
     "name": "drop_while",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[T]",
     "mutates": false
@@ -6002,15 +6162,15 @@
     "recv": "list[T]",
     "name": "compact",
     "params": [],
-    "returns": "list[T]",
-    "mutates": false
+    "returns": "self",
+    "mutates": true
    },
    {
     "recv": "list[T]",
     "name": "insert",
     "params": [
-     "int",
-     "T"
+     "index: int",
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6019,7 +6179,7 @@
     "recv": "list[T]",
     "name": "remove",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6035,7 +6195,7 @@
     "recv": "list[T]",
     "name": "extend",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "self",
     "mutates": true
@@ -6051,7 +6211,7 @@
     "recv": "list[T]",
     "name": "rotate",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "self",
     "mutates": true
@@ -6067,7 +6227,7 @@
     "recv": "list[T]",
     "name": "fill",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6083,7 +6243,7 @@
     "recv": "list[T]",
     "name": "reverse",
     "params": [
-     "bool"
+     "mutate: bool = true"
     ],
     "returns": "self",
     "mutates": true
@@ -6092,8 +6252,8 @@
     "recv": "list[T]",
     "name": "reverse",
     "params": [
-     "bool",
-     "function[(T) -> U]"
+     "mutate: bool = true",
+     "fn: function[(T) -> U]"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -6102,7 +6262,7 @@
     "recv": "list[T]",
     "name": "append",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6118,7 +6278,7 @@
     "recv": "list[T]",
     "name": "sort",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "self",
     "mutates": true
@@ -6127,8 +6287,8 @@
     "recv": "list[T]",
     "name": "sort",
     "params": [
-     "bool",
-     "bool"
+     "reverse: bool = false",
+     "mutate: bool = true"
     ],
     "returns": "self",
     "mutates": true
@@ -6137,9 +6297,9 @@
     "recv": "list[T]",
     "name": "sort",
     "params": [
-     "bool",
-     "bool",
-     "function[(T, T) -> bool]"
+     "reverse: bool = false",
+     "mutate: bool = true",
+     "fn: function[(T, T) -> bool]"
     ],
     "returns": "self",
     "mutates": true
@@ -6148,7 +6308,7 @@
     "recv": "list[T]",
     "name": "sort_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "self",
     "mutates": true
@@ -6164,7 +6324,7 @@
     "recv": "list[T]",
     "name": "insert_sorted",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6173,7 +6333,7 @@
     "recv": "list[T]",
     "name": "interleave",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "self",
     "mutates": true
@@ -6182,7 +6342,7 @@
     "recv": "list[T]",
     "name": "intersperse",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6191,7 +6351,7 @@
     "recv": "list[T]",
     "name": "remove_all",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6200,7 +6360,7 @@
     "recv": "list[T]",
     "name": "remove_if",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "self",
     "mutates": true
@@ -6209,7 +6369,7 @@
     "recv": "list[T]",
     "name": "repeat",
     "params": [
-     "int"
+     "times: int"
     ],
     "returns": "self",
     "mutates": true
@@ -6218,7 +6378,7 @@
     "recv": "list[T]",
     "name": "retain",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "self",
     "mutates": true
@@ -6227,8 +6387,8 @@
     "recv": "list[T]",
     "name": "swap",
     "params": [
-     "int",
-     "int"
+     "i: int",
+     "j: int"
     ],
     "returns": "self",
     "mutates": true
@@ -6237,7 +6397,7 @@
     "recv": "list[T]",
     "name": "resize",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "self",
     "mutates": true
@@ -6246,7 +6406,7 @@
     "recv": "list[T]",
     "name": "reserve",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "self",
     "mutates": true
@@ -6262,7 +6422,7 @@
     "recv": "list[T]",
     "name": "pop",
     "params": [
-     "int"
+     "index: int"
     ],
     "returns": "T",
     "mutates": true
@@ -6299,7 +6459,7 @@
     "recv": "list[T]",
     "name": "MaxHeapPush",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6308,7 +6468,7 @@
     "recv": "list[T]",
     "name": "MinHeapPush",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6375,7 +6535,7 @@
     "recv": "path",
     "name": "join",
     "params": [
-     "*str | path"
+     "*parts: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -6405,7 +6565,7 @@
     "recv": "path",
     "name": "relative",
     "params": [
-     "str | path"
+     "base: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -6414,7 +6574,7 @@
     "recv": "path",
     "name": "with_name",
     "params": [
-     "str | path"
+     "name: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -6423,7 +6583,7 @@
     "recv": "path",
     "name": "with_extension",
     "params": [
-     "str | path"
+     "ext: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -6474,7 +6634,7 @@
     "recv": "path",
     "name": "open",
     "params": [
-     "*int"
+     "*flags: int"
     ],
     "returns": "file",
     "mutates": false
@@ -6490,8 +6650,8 @@
     "recv": "path",
     "name": "safe_open",
     "params": [
-     "T",
-     "*int"
+     "default: T",
+     "*flags: int"
     ],
     "returns": "file | T",
     "mutates": false
@@ -6514,7 +6674,7 @@
     "recv": "path",
     "name": "set_permissions",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "None",
     "mutates": false
@@ -6523,7 +6683,7 @@
     "recv": "path",
     "name": "add_permissions",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "None",
     "mutates": false
@@ -6532,7 +6692,7 @@
     "recv": "path",
     "name": "remove_permissions",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "None",
     "mutates": false
@@ -6555,7 +6715,7 @@
     "recv": "path",
     "name": "set_owner",
     "params": [
-     "int"
+     "user: int"
     ],
     "returns": "None",
     "mutates": false
@@ -6564,8 +6724,8 @@
     "recv": "path",
     "name": "set_owner",
     "params": [
-     "int",
-     "int"
+     "user: int",
+     "group: int"
     ],
     "returns": "None",
     "mutates": false
@@ -6581,7 +6741,7 @@
     "recv": "path",
     "name": "set_modified_time",
     "params": [
-     "num"
+     "time: num"
     ],
     "returns": "None",
     "mutates": false
@@ -6590,7 +6750,7 @@
     "recv": "path",
     "name": "copy_to",
     "params": [
-     "str | path"
+     "dest: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -6599,8 +6759,8 @@
     "recv": "path",
     "name": "copy_to",
     "params": [
-     "str | path",
-     "bool"
+     "dest: str | path",
+     "overwrite: bool = false"
     ],
     "returns": "path",
     "mutates": false
@@ -6609,7 +6769,7 @@
     "recv": "path",
     "name": "move_to",
     "params": [
-     "str | path"
+     "dest: str | path"
     ],
     "returns": "path",
     "mutates": false
@@ -6690,7 +6850,7 @@
     "recv": "permission",
     "name": "has",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "bool",
     "mutates": false
@@ -6699,7 +6859,7 @@
     "recv": "permission",
     "name": "add",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "permission",
     "mutates": false
@@ -6708,7 +6868,7 @@
     "recv": "permission",
     "name": "remove",
     "params": [
-     "*int | permission"
+     "*flags: int | permission"
     ],
     "returns": "permission",
     "mutates": false
@@ -6768,7 +6928,7 @@
     "recv": "range",
     "name": "reverse",
     "params": [
-     "bool"
+     "mutate: bool = true"
     ],
     "returns": "range",
     "mutates": false
@@ -6779,7 +6939,7 @@
     "recv": "serial",
     "name": "read",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "str",
     "mutates": false
@@ -6788,7 +6948,7 @@
     "recv": "serial",
     "name": "write",
     "params": [
-     "str"
+     "text: str"
     ],
     "returns": "int",
     "mutates": false
@@ -6806,7 +6966,7 @@
     "recv": "set[T]",
     "name": "select",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -6815,7 +6975,7 @@
     "recv": "set[T]",
     "name": "reject",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -6824,7 +6984,7 @@
     "recv": "set[T]",
     "name": "map",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "set[U]",
     "mutates": false
@@ -6833,7 +6993,7 @@
     "recv": "set[T]",
     "name": "partition",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[set[T]]",
     "mutates": false
@@ -6842,7 +7002,7 @@
     "recv": "set[T]",
     "name": "find",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "T | None",
     "mutates": false
@@ -6851,7 +7011,7 @@
     "recv": "set[T]",
     "name": "All_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -6860,7 +7020,7 @@
     "recv": "set[T]",
     "name": "Any_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -6869,7 +7029,7 @@
     "recv": "set[T]",
     "name": "None_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -6878,7 +7038,7 @@
     "recv": "set[T]",
     "name": "One_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -6887,7 +7047,7 @@
     "recv": "set[T]",
     "name": "add",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6896,7 +7056,7 @@
     "recv": "set[T]",
     "name": "remove",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6905,7 +7065,7 @@
     "recv": "set[T]",
     "name": "discard",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "self",
     "mutates": true
@@ -6928,7 +7088,7 @@
     "recv": "set[T]",
     "name": "add_all",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "self",
     "mutates": true
@@ -6937,7 +7097,7 @@
     "recv": "set[T]",
     "name": "remove_all",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "self",
     "mutates": true
@@ -6946,7 +7106,7 @@
     "recv": "set[T]",
     "name": "union",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -6955,7 +7115,7 @@
     "recv": "set[T]",
     "name": "intersection",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -6964,7 +7124,7 @@
     "recv": "set[T]",
     "name": "difference",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -6973,7 +7133,7 @@
     "recv": "set[T]",
     "name": "symmetric_difference",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -6982,7 +7142,7 @@
     "recv": "set[T]",
     "name": "issubset",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -6991,7 +7151,7 @@
     "recv": "set[T]",
     "name": "issuperset",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -7000,7 +7160,7 @@
     "recv": "set[T]",
     "name": "isdisjoint",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -7009,7 +7169,7 @@
     "recv": "set[T]",
     "name": "is_subset",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -7018,7 +7178,7 @@
     "recv": "set[T]",
     "name": "is_superset",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -7027,7 +7187,7 @@
     "recv": "set[T]",
     "name": "is_disjoint",
     "params": [
-     "set[T]"
+     "other: set[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -7036,7 +7196,7 @@
     "recv": "set[T]",
     "name": "join",
     "params": [
-     "str"
+     "sep: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7066,7 +7226,7 @@
     "recv": "set[T]",
     "name": "filter",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "set[T]",
     "mutates": false
@@ -7112,7 +7272,7 @@
     "recv": "str",
     "name": "capitalize",
     "params": [
-     "bool?"
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7121,7 +7281,7 @@
     "recv": "str",
     "name": "casefold",
     "params": [
-     "bool?"
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7130,7 +7290,7 @@
     "recv": "str",
     "name": "lower",
     "params": [
-     "bool?"
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7139,7 +7299,7 @@
     "recv": "str",
     "name": "upper",
     "params": [
-     "bool?"
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7162,7 +7322,7 @@
     "recv": "str",
     "name": "reverse",
     "params": [
-     "bool?"
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7171,8 +7331,8 @@
     "recv": "str",
     "name": "sort",
     "params": [
-     "bool?",
-     "bool?"
+     "reverse: bool? = false",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7237,7 +7397,7 @@
     "recv": "str",
     "name": "trim",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7246,7 +7406,7 @@
     "recv": "str",
     "name": "trim_left",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7255,7 +7415,7 @@
     "recv": "str",
     "name": "trim_right",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7264,8 +7424,8 @@
     "recv": "str",
     "name": "strip",
     "params": [
-     "str?",
-     "bool?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\"",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7274,8 +7434,8 @@
     "recv": "str",
     "name": "lstrip",
     "params": [
-     "str?",
-     "bool?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\"",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7284,8 +7444,8 @@
     "recv": "str",
     "name": "rstrip",
     "params": [
-     "str?",
-     "bool?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\"",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7294,9 +7454,9 @@
     "recv": "str",
     "name": "center",
     "params": [
-     "int",
-     "str?",
-     "bool?"
+     "width: int",
+     "fill: str? = \" \"",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7305,9 +7465,9 @@
     "recv": "str",
     "name": "ljust",
     "params": [
-     "int",
-     "str?",
-     "bool?"
+     "width: int",
+     "fill: str? = \" \"",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7316,9 +7476,9 @@
     "recv": "str",
     "name": "rjust",
     "params": [
-     "int",
-     "str?",
-     "bool?"
+     "width: int",
+     "fill: str? = \" \"",
+     "mutate: bool? = true"
     ],
     "returns": "str",
     "mutates": false
@@ -7327,8 +7487,8 @@
     "recv": "str",
     "name": "pad_left",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7337,8 +7497,8 @@
     "recv": "str",
     "name": "pad_right",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7347,7 +7507,7 @@
     "recv": "str",
     "name": "zfill",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7356,8 +7516,8 @@
     "recv": "str",
     "name": "replace",
     "params": [
-     "str",
-     "str"
+     "old: str",
+     "new: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7366,8 +7526,8 @@
     "recv": "str",
     "name": "replace_first",
     "params": [
-     "str",
-     "str"
+     "old: str",
+     "new: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7376,8 +7536,8 @@
     "recv": "str",
     "name": "replace_last",
     "params": [
-     "str",
-     "str"
+     "old: str",
+     "new: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7386,7 +7546,7 @@
     "recv": "str",
     "name": "remove",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7395,7 +7555,7 @@
     "recv": "str",
     "name": "remove_prefix",
     "params": [
-     "str"
+     "prefix: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7404,7 +7564,7 @@
     "recv": "str",
     "name": "remove_suffix",
     "params": [
-     "str"
+     "suffix: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7413,8 +7573,8 @@
     "recv": "str",
     "name": "insert",
     "params": [
-     "int",
-     "str"
+     "index: int",
+     "text: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7423,7 +7583,7 @@
     "recv": "str",
     "name": "append",
     "params": [
-     "str"
+     "text: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7432,7 +7592,7 @@
     "recv": "str",
     "name": "indent",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7441,8 +7601,8 @@
     "recv": "str",
     "name": "indent",
     "params": [
-     "int",
-     "str"
+     "width: int",
+     "fill: str = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7451,7 +7611,7 @@
     "recv": "str",
     "name": "wrap",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7460,7 +7620,7 @@
     "recv": "str",
     "name": "truncate",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7469,8 +7629,8 @@
     "recv": "str",
     "name": "truncate",
     "params": [
-     "int",
-     "str"
+     "width: int",
+     "ellipsis: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7486,7 +7646,7 @@
     "recv": "str",
     "name": "repeat",
     "params": [
-     "int"
+     "times: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7495,7 +7655,7 @@
     "recv": "str",
     "name": "reserve",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7504,7 +7664,7 @@
     "recv": "str",
     "name": "resize",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7569,7 +7729,7 @@
     "recv": "str",
     "name": "sorted",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "str",
     "mutates": false
@@ -7578,7 +7738,7 @@
     "recv": "str",
     "name": "stripped",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7587,7 +7747,7 @@
     "recv": "str",
     "name": "lstripped",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7596,7 +7756,7 @@
     "recv": "str",
     "name": "rstripped",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7605,7 +7765,7 @@
     "recv": "str",
     "name": "trimmed",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7614,7 +7774,7 @@
     "recv": "str",
     "name": "trimmed_left",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7623,7 +7783,7 @@
     "recv": "str",
     "name": "trimmed_right",
     "params": [
-     "str?"
+     "chars: str? = \" \\t\\n\\r\\v\\f\""
     ],
     "returns": "str",
     "mutates": false
@@ -7632,8 +7792,8 @@
     "recv": "str",
     "name": "centered",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7642,8 +7802,8 @@
     "recv": "str",
     "name": "ljusted",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7652,8 +7812,8 @@
     "recv": "str",
     "name": "rjusted",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7662,8 +7822,8 @@
     "recv": "str",
     "name": "padded_left",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7672,8 +7832,8 @@
     "recv": "str",
     "name": "padded_right",
     "params": [
-     "int",
-     "str?"
+     "width: int",
+     "fill: str? = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7682,7 +7842,7 @@
     "recv": "str",
     "name": "zfilled",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7691,8 +7851,8 @@
     "recv": "str",
     "name": "replaced",
     "params": [
-     "str",
-     "str"
+     "old: str",
+     "new: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7701,8 +7861,8 @@
     "recv": "str",
     "name": "replaced_first",
     "params": [
-     "str",
-     "str"
+     "old: str",
+     "new: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7711,8 +7871,8 @@
     "recv": "str",
     "name": "replaced_last",
     "params": [
-     "str",
-     "str"
+     "old: str",
+     "new: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7721,7 +7881,7 @@
     "recv": "str",
     "name": "removed",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7730,7 +7890,7 @@
     "recv": "str",
     "name": "removed_prefix",
     "params": [
-     "str"
+     "prefix: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7739,7 +7899,7 @@
     "recv": "str",
     "name": "removed_suffix",
     "params": [
-     "str"
+     "suffix: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7748,8 +7908,8 @@
     "recv": "str",
     "name": "inserted",
     "params": [
-     "int",
-     "str"
+     "index: int",
+     "text: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7758,7 +7918,7 @@
     "recv": "str",
     "name": "appended",
     "params": [
-     "str"
+     "text: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7767,7 +7927,7 @@
     "recv": "str",
     "name": "indented",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7776,8 +7936,8 @@
     "recv": "str",
     "name": "indented",
     "params": [
-     "int",
-     "str"
+     "width: int",
+     "fill: str = \" \""
     ],
     "returns": "str",
     "mutates": false
@@ -7793,7 +7953,7 @@
     "recv": "str",
     "name": "wrapped",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7802,7 +7962,7 @@
     "recv": "str",
     "name": "truncated",
     "params": [
-     "int"
+     "width: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7811,8 +7971,8 @@
     "recv": "str",
     "name": "truncated",
     "params": [
-     "int",
-     "str"
+     "width: int",
+     "ellipsis: str"
     ],
     "returns": "str",
     "mutates": false
@@ -7821,7 +7981,7 @@
     "recv": "str",
     "name": "repeated",
     "params": [
-     "int"
+     "times: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7879,7 +8039,7 @@
     "recv": "str",
     "name": "resized",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "str",
     "mutates": false
@@ -7888,7 +8048,7 @@
     "recv": "str",
     "name": "count",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "int",
     "mutates": false
@@ -7897,9 +8057,9 @@
     "recv": "str",
     "name": "count",
     "params": [
-     "str",
-     "int",
-     "int"
+     "sub: str",
+     "start: int",
+     "end: int"
     ],
     "returns": "int",
     "mutates": false
@@ -7908,7 +8068,7 @@
     "recv": "str",
     "name": "index",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "int",
     "mutates": false
@@ -7917,7 +8077,7 @@
     "recv": "str",
     "name": "find",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "int",
     "mutates": false
@@ -7926,8 +8086,8 @@
     "recv": "str",
     "name": "find",
     "params": [
-     "str",
-     "int"
+     "sub: str",
+     "start: int"
     ],
     "returns": "int",
     "mutates": false
@@ -7936,7 +8096,7 @@
     "recv": "str",
     "name": "rfind",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "int",
     "mutates": false
@@ -7945,7 +8105,7 @@
     "recv": "str",
     "name": "endswith",
     "params": [
-     "str"
+     "suffix: str"
     ],
     "returns": "bool",
     "mutates": false
@@ -7954,7 +8114,7 @@
     "recv": "str",
     "name": "startswith",
     "params": [
-     "str"
+     "prefix: str"
     ],
     "returns": "bool",
     "mutates": false
@@ -7963,7 +8123,7 @@
     "recv": "str",
     "name": "starts_with",
     "params": [
-     "str"
+     "prefix: str"
     ],
     "returns": "bool",
     "mutates": false
@@ -7972,7 +8132,7 @@
     "recv": "str",
     "name": "ends_with",
     "params": [
-     "str"
+     "suffix: str"
     ],
     "returns": "bool",
     "mutates": false
@@ -7981,7 +8141,7 @@
     "recv": "str",
     "name": "contains",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "bool",
     "mutates": false
@@ -8109,7 +8269,7 @@
     "recv": "str",
     "name": "chars",
     "params": [
-     "int"
+     "start: int"
     ],
     "returns": "list[str]",
     "mutates": false
@@ -8118,8 +8278,8 @@
     "recv": "str",
     "name": "chars",
     "params": [
-     "int",
-     "int"
+     "start: int",
+     "end: int"
     ],
     "returns": "list[str]",
     "mutates": false
@@ -8135,7 +8295,7 @@
     "recv": "str",
     "name": "split",
     "params": [
-     "str"
+     "sep: str"
     ],
     "returns": "list[str]",
     "mutates": false
@@ -8172,7 +8332,7 @@
     "recv": "str",
     "name": "partition",
     "params": [
-     "str"
+     "sep: str"
     ],
     "returns": "tuple[str, str, str]",
     "mutates": false
@@ -8181,7 +8341,7 @@
     "recv": "str",
     "name": "rpartition",
     "params": [
-     "str"
+     "sep: str"
     ],
     "returns": "tuple[str, str, str]",
     "mutates": false
@@ -8190,7 +8350,7 @@
     "recv": "str",
     "name": "split_at",
     "params": [
-     "int"
+     "index: int"
     ],
     "returns": "tuple[str, str]",
     "mutates": false
@@ -8199,7 +8359,7 @@
     "recv": "str",
     "name": "after",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "str",
     "mutates": false
@@ -8208,7 +8368,7 @@
     "recv": "str",
     "name": "before",
     "params": [
-     "str"
+     "sub: str"
     ],
     "returns": "str",
     "mutates": false
@@ -8217,8 +8377,8 @@
     "recv": "str",
     "name": "between",
     "params": [
-     "str",
-     "str"
+     "start: str",
+     "end: str"
     ],
     "returns": "str",
     "mutates": false
@@ -8227,7 +8387,7 @@
     "recv": "str",
     "name": "common_prefix",
     "params": [
-     "str"
+     "other: str"
     ],
     "returns": "str",
     "mutates": false
@@ -8236,7 +8396,7 @@
     "recv": "str",
     "name": "levenshtein",
     "params": [
-     "str"
+     "other: str"
     ],
     "returns": "int",
     "mutates": false
@@ -8252,7 +8412,7 @@
     "recv": "str",
     "name": "to_int",
     "params": [
-     "int"
+     "base: int"
     ],
     "returns": "int",
     "mutates": false
@@ -8268,7 +8428,7 @@
     "recv": "str",
     "name": "All_Of",
     "params": [
-     "function[(str) -> bool]"
+     "fn: function[(str) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8277,7 +8437,7 @@
     "recv": "str",
     "name": "Any_Of",
     "params": [
-     "function[(str) -> bool]"
+     "fn: function[(str) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8286,7 +8446,7 @@
     "recv": "str",
     "name": "None_Of",
     "params": [
-     "function[(str) -> bool]"
+     "fn: function[(str) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8295,7 +8455,7 @@
     "recv": "str",
     "name": "One_Of",
     "params": [
-     "function[(str) -> bool]"
+     "fn: function[(str) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8304,7 +8464,7 @@
     "recv": "str",
     "name": "select",
     "params": [
-     "function[(str) -> bool]"
+     "fn: function[(str) -> bool]"
     ],
     "returns": "str",
     "mutates": false
@@ -8313,7 +8473,7 @@
     "recv": "str",
     "name": "reject",
     "params": [
-     "function[(str) -> bool]"
+     "fn: function[(str) -> bool]"
     ],
     "returns": "str",
     "mutates": false
@@ -8322,7 +8482,7 @@
     "recv": "str",
     "name": "map",
     "params": [
-     "function[(str) -> str]"
+     "fn: function[(str) -> str]"
     ],
     "returns": "str",
     "mutates": false
@@ -8331,7 +8491,7 @@
     "recv": "str",
     "name": "map",
     "params": [
-     "function[(str) -> U]"
+     "fn: function[(str) -> U]"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -8340,7 +8500,7 @@
     "recv": "str",
     "name": "find",
     "params": [
-     "function[(str) -> bool]"
+     "sub: function[(str) -> bool]"
     ],
     "returns": "str | None",
     "mutates": false
@@ -8349,7 +8509,7 @@
     "recv": "str",
     "name": "partition",
     "params": [
-     "function[(str) -> bool]"
+     "sep: function[(str) -> bool]"
     ],
     "returns": "list[str]",
     "mutates": false
@@ -8360,7 +8520,7 @@
     "recv": "seq[T]",
     "name": "count",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "int",
     "mutates": false
@@ -8369,7 +8529,7 @@
     "recv": "seq[T]",
     "name": "index",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "int",
     "mutates": false
@@ -8455,7 +8615,7 @@
     "recv": "seq[T]",
     "name": "sorted",
     "params": [
-     "bool"
+     "reverse: bool = false"
     ],
     "returns": "self",
     "mutates": false
@@ -8471,7 +8631,7 @@
     "recv": "seq[T]",
     "name": "join",
     "params": [
-     "str"
+     "sep: str"
     ],
     "returns": "str",
     "mutates": false
@@ -8508,7 +8668,7 @@
     "recv": "seq[T]",
     "name": "contains",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "bool",
     "mutates": false
@@ -8517,7 +8677,7 @@
     "recv": "seq[T]",
     "name": "contains_all",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8526,7 +8686,7 @@
     "recv": "seq[T]",
     "name": "contains_any",
     "params": [
-     "iter[T]"
+     "items: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8535,7 +8695,7 @@
     "recv": "seq[T]",
     "name": "starts_with",
     "params": [
-     "iter[T]"
+     "prefix: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8544,7 +8704,7 @@
     "recv": "seq[T]",
     "name": "ends_with",
     "params": [
-     "iter[T]"
+     "suffix: iter[T]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8574,7 +8734,7 @@
     "recv": "seq[T]",
     "name": "all",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8583,7 +8743,7 @@
     "recv": "seq[T]",
     "name": "any",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8592,7 +8752,7 @@
     "recv": "seq[T]",
     "name": "none",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8601,7 +8761,7 @@
     "recv": "seq[T]",
     "name": "All_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8610,7 +8770,7 @@
     "recv": "seq[T]",
     "name": "Any_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8619,7 +8779,7 @@
     "recv": "seq[T]",
     "name": "None_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8628,7 +8788,7 @@
     "recv": "seq[T]",
     "name": "One_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -8637,7 +8797,7 @@
     "recv": "seq[T]",
     "name": "binary_search",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "int",
     "mutates": false
@@ -8646,7 +8806,7 @@
     "recv": "seq[T]",
     "name": "find",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "T | None",
     "mutates": false
@@ -8655,7 +8815,7 @@
     "recv": "seq[T]",
     "name": "find_index",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "int",
     "mutates": false
@@ -8664,7 +8824,7 @@
     "recv": "seq[T]",
     "name": "find_last",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "int",
     "mutates": false
@@ -8673,7 +8833,7 @@
     "recv": "seq[T]",
     "name": "index_of_all",
     "params": [
-     "T"
+     "value: T"
     ],
     "returns": "list[int]",
     "mutates": false
@@ -8682,7 +8842,7 @@
     "recv": "seq[T]",
     "name": "max_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "T",
     "mutates": false
@@ -8691,7 +8851,7 @@
     "recv": "seq[T]",
     "name": "min_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "T",
     "mutates": false
@@ -8700,7 +8860,7 @@
     "recv": "seq[T]",
     "name": "sum_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "U",
     "mutates": false
@@ -8709,7 +8869,7 @@
     "recv": "seq[T]",
     "name": "count_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "dict[U, int]",
     "mutates": false
@@ -8718,7 +8878,7 @@
     "recv": "seq[T]",
     "name": "group_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "dict[U, list[T]]",
     "mutates": false
@@ -8727,8 +8887,8 @@
     "recv": "seq[T]",
     "name": "fold",
     "params": [
-     "U",
-     "function[(U, T) -> U]"
+     "init: U",
+     "fn: function[(U, T) -> U]"
     ],
     "returns": "U",
     "mutates": false
@@ -8737,7 +8897,7 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "function[(T, T) -> T]"
+     "fn: function[(T, T) -> T]"
     ],
     "returns": "T",
     "mutates": false
@@ -8746,8 +8906,8 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "U",
-     "function[(U, T) -> U]"
+     "init: U",
+     "fn: function[(U, T) -> U]"
     ],
     "returns": "U",
     "mutates": false
@@ -8756,8 +8916,8 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "function[(T, T) -> T]",
-     "T"
+     "init: function[(T, T) -> T]",
+     "fn: T"
     ],
     "returns": "T",
     "mutates": false
@@ -8766,7 +8926,7 @@
     "recv": "seq[T]",
     "name": "each",
     "params": [
-     "function[(T) -> None]"
+     "fn: function[(T) -> None]"
     ],
     "returns": "self",
     "mutates": false
@@ -8810,7 +8970,7 @@
     "recv": "tuple[T, ...]",
     "name": "take",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8819,7 +8979,7 @@
     "recv": "tuple[T, ...]",
     "name": "drop",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8828,7 +8988,7 @@
     "recv": "tuple[T, ...]",
     "name": "sample",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8851,7 +9011,7 @@
     "recv": "tuple[T, ...]",
     "name": "map",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "tuple[U, ...]",
     "mutates": false
@@ -8860,7 +9020,7 @@
     "recv": "tuple[T, ...]",
     "name": "select",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8869,7 +9029,7 @@
     "recv": "tuple[T, ...]",
     "name": "reject",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8878,7 +9038,7 @@
     "recv": "tuple[T, ...]",
     "name": "filter",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8887,7 +9047,7 @@
     "recv": "tuple[T, ...]",
     "name": "take_while",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8896,7 +9056,7 @@
     "recv": "tuple[T, ...]",
     "name": "drop_while",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8905,7 +9065,7 @@
     "recv": "tuple[T, ...]",
     "name": "sorted_by",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "tuple[T, ...]",
     "mutates": false
@@ -8928,8 +9088,8 @@
     "recv": "tuple[T, ...]",
     "name": "scan",
     "params": [
-     "function[(U, T) -> U]",
-     "U"
+     "fn: function[(U, T) -> U]",
+     "init: U"
     ],
     "returns": "tuple[U, ...]",
     "mutates": false
@@ -8938,7 +9098,7 @@
     "recv": "tuple[T, ...]",
     "name": "flat_map",
     "params": [
-     "function[(T) -> list[U]]"
+     "fn: function[(T) -> list[U]]"
     ],
     "returns": "tuple[U, ...]",
     "mutates": false
@@ -8947,7 +9107,7 @@
     "recv": "tuple[T, ...]",
     "name": "windows",
     "params": [
-     "int"
+     "size: int"
     ],
     "returns": "tuple[tuple[T, ...], ...]",
     "mutates": false
@@ -8970,7 +9130,7 @@
     "recv": "tuple[T, ...]",
     "name": "enumerate",
     "params": [
-     "int"
+     "start: int"
     ],
     "returns": "tuple[tuple[int, T], ...]",
     "mutates": false
@@ -8979,7 +9139,7 @@
     "recv": "tuple[T, ...]",
     "name": "zip",
     "params": [
-     "iter[U]"
+     "other: iter[U]"
     ],
     "returns": "tuple[tuple[T, U], ...]",
     "mutates": false
@@ -8988,7 +9148,7 @@
     "recv": "tuple[T, ...]",
     "name": "partition",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[tuple[T, ...]]",
     "mutates": false
@@ -9034,7 +9194,7 @@
     "recv": "vector[int]",
     "name": "expand",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "self",
     "mutates": true
@@ -9043,7 +9203,7 @@
     "recv": "vector[T]",
     "name": "shrink",
     "params": [
-     "int"
+     "n: int"
     ],
     "returns": "self",
     "mutates": true
@@ -9052,7 +9212,7 @@
     "recv": "vector[int]",
     "name": "dot",
     "params": [
-     "vector[int]"
+     "other: vector[int]"
     ],
     "returns": "int",
     "mutates": false
@@ -9061,7 +9221,7 @@
     "recv": "vector[T]",
     "name": "dot",
     "params": [
-     "vector[U]"
+     "other: vector[U]"
     ],
     "returns": "float",
     "mutates": false
@@ -9070,7 +9230,7 @@
     "recv": "vector[int]",
     "name": "cross",
     "params": [
-     "vector[int]"
+     "other: vector[int]"
     ],
     "returns": "float | vector[int]",
     "mutates": false
@@ -9079,7 +9239,7 @@
     "recv": "vector[T]",
     "name": "cross",
     "params": [
-     "vector[U]"
+     "other: vector[U]"
     ],
     "returns": "float | vector[float]",
     "mutates": false
@@ -9088,7 +9248,7 @@
     "recv": "vector[T]",
     "name": "projectOnto",
     "params": [
-     "vector[U]"
+     "other: vector[U]"
     ],
     "returns": "vector[float]",
     "mutates": false
@@ -9097,7 +9257,7 @@
     "recv": "vector[T]",
     "name": "All_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -9106,7 +9266,7 @@
     "recv": "vector[T]",
     "name": "Any_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -9115,7 +9275,7 @@
     "recv": "vector[T]",
     "name": "None_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -9124,7 +9284,7 @@
     "recv": "vector[T]",
     "name": "One_Of",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "bool",
     "mutates": false
@@ -9133,7 +9293,7 @@
     "recv": "vector[T]",
     "name": "find",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "T | None",
     "mutates": false
@@ -9142,7 +9302,7 @@
     "recv": "vector[T]",
     "name": "select",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "vector[T]",
     "mutates": false
@@ -9151,7 +9311,7 @@
     "recv": "vector[T]",
     "name": "reject",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "vector[T]",
     "mutates": false
@@ -9160,7 +9320,7 @@
     "recv": "vector[T]",
     "name": "partition",
     "params": [
-     "function[(T) -> bool]"
+     "fn: function[(T) -> bool]"
     ],
     "returns": "list[vector[T]]",
     "mutates": false
@@ -9169,7 +9329,7 @@
     "recv": "vector[T]",
     "name": "map",
     "params": [
-     "function[(T) -> int]"
+     "fn: function[(T) -> int]"
     ],
     "returns": "vector[int]",
     "mutates": false
@@ -9178,7 +9338,7 @@
     "recv": "vector[T]",
     "name": "map",
     "params": [
-     "function[(T) -> float]"
+     "fn: function[(T) -> float]"
     ],
     "returns": "vector[float]",
     "mutates": false
@@ -9187,7 +9347,7 @@
     "recv": "vector[T]",
     "name": "map",
     "params": [
-     "function[(T) -> U]"
+     "fn: function[(T) -> U]"
     ],
     "returns": "list[U]",
     "mutates": false
@@ -9224,7 +9384,9 @@
   "extern": "`extern \"lib\" | \"alt\" [as M]: { define function f(x: c_int) -> c_int [errno] [as \"symbol\"] }` declares C functions; `extern struct Name: {...}` a C struct (docs/ffi.md).",
   "has": "Constraint of a type parameter: `[T: has __plus__, __minus__]` needs those operator methods (docs/generics.md); `#constraint Num = has __plus__` names it.",
   "when": "An arm of `select`: `when ch.recv() as v: {...}` or `when ch.send(x): {...}`.",
-  "after": "The timeout arm of `select`: `after 2.5: {...}` (seconds)."
+  "after": "The timeout arm of `select`: `after 2.5: {...}` (seconds).",
+  "weak": "Field modifier, only in `let weak self.parent: Node | None = None`: the field does not keep its object alive and reads None once the object is gone (type: one class and None, S0073). Elsewhere `weak` is an ordinary name (docs/weak-fields.md).",
+  "acyclic": "Field modifier, only in `let acyclic self.next: Node | None = None`: a promise that no circle of strong references is ever built through this field, so the reference-cycle check (W0050) skips it. No effect at run time (docs/weak-fields.md)."
  },
  "types": [
   {
@@ -10654,6 +10816,16 @@
    "doc": "the list, set or dict given to Task.each / map / fold holds lists or objects and is not a `let const`: it is deeply copied for the tasks (strict mode)"
   },
   {
+   "code": "W0050",
+   "name": "reference-cycle",
+   "doc": "a class whose objects can reach themselves through strong fields: a native program (`ymm -t`) has no cycle collector and frees such objects only when it ends (make the back reference `weak`, or mark a field `acyclic`)"
+  },
+  {
+   "code": "W0051",
+   "name": "bare-named-argument",
+   "doc": "a call of your own function written `f(a = 1)`: a named argument is written `f(%a = 1)`"
+  },
+  {
    "code": "S0001",
    "name": "untyped-declaration",
    "doc": "a `let` that neither fixes its type with `:=` nor writes one"
@@ -11012,6 +11184,11 @@
    "code": "S0072",
    "name": "span-resize",
    "doc": "a function with a span parameter that resizes a list it did not create (directly or through calls)"
+  },
+  {
+   "code": "S0073",
+   "name": "weak-field",
+   "doc": "a `weak` field whose type is not one class and None, or that is not an instance field"
   }
  ]
 }

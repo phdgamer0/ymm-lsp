@@ -66,7 +66,11 @@ KW_DOC.update({
     'when': 'An arm of `select`: `when ch.recv() as v: {...}` or `when ch.send(x): {...}`.',
     'after': 'The timeout arm of `select`: `after 2.5: {...}` (seconds).',
 })
-data['keyword_docs'] = {k: v for k, v in KW_DOC.items() if k in kw or k in ('has', 'when', 'after')}
+KW_DOC.update({
+    'weak': 'Field modifier, only in `let weak self.parent: Node | None = None`: the field does not keep its object alive and reads None once the object is gone (type: one class and None, S0073). Elsewhere `weak` is an ordinary name (docs/weak-fields.md).',
+    'acyclic': 'Field modifier, only in `let acyclic self.next: Node | None = None`: a promise that no circle of strong references is ever built through this field, so the reference-cycle check (W0050) skips it. No effect at run time (docs/weak-fields.md).',
+})
+data['keyword_docs'] = {k: v for k, v in KW_DOC.items() if k in kw or k in ('has', 'when', 'after', 'weak', 'acyclic')}
 
 # ---- types ----------------------------------------------------------------------------------------------------
 parser = src('parser.cpp')

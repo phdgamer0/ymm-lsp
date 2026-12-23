@@ -27,6 +27,8 @@ struct Sym {
 // Parameters of a function defined in the file, or of a builtin from its signature text
 Callable symCallable(const Sym &s);
 Callable builtinCallable(const BuiltinFn &b, int argc = -1);
+// every overload of a built-in function (range(stop), range(start, stop), ...), with parameter names, types and defaults
+std::vector<Callable> builtinOverloads(const BuiltinFn &b);
 
 struct Import {
 	std::string module;            // module name, or file path when isFile

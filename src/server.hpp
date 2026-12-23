@@ -43,6 +43,7 @@ public:
 	json hover(const Doc &d, int line, int col);
 	json completionItems(const Doc &d, int line, int col);
 	json signatureHelp(const Doc &d, int line, int col);
+	json codeActions(const Doc &d, const json &context);
 	json inlayHints(const Doc &d, int fromLine, int toLine);
 	json semanticTokens(const Doc &d);
 	json foldingRanges(const Doc &d);

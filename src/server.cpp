@@ -285,7 +285,7 @@ json Server::typeDiagnostics(const Doc &d) {
 		auto args = r.splitArgs(i, m);
 		bool skip = false;
 		for (auto &a : args) // keyword or spread arguments: leave the call to the language
-			if (c[a.first].is("*") || c[a.first].is("**") || (a.first + 1 <= a.second && c[a.first].kind == Tok::Ident && c[a.first + 1].is("="))) skip = true;
+			if (c[a.first].is("*") || c[a.first].is("**") || c[a.first].is("%") || (a.first + 1 <= a.second && c[a.first].kind == Tok::Ident && c[a.first + 1].is("="))) skip = true;
 		if (skip) continue;
 		// the callables to try: a function defined several times in the file is overloaded
 		std::vector<Callable> cands;
@@ -375,6 +375,13 @@ void Server::publishDiagnostics(Doc &d) {
 	if (settings_.release) flags.push_back("--release");
 	if (!compileBuffer(compiler_, dir, base, d.text, out, flags)) return;
 	auto diags = parseDiagnostics(out);
+	// W0050 (reference cycle) is a native-build lint: it comes from the C++ emitter, not from `-c`
+	if (d.strict && d.text.find("define class") != std::string::npos) {
+		std::string out2;
+		if (compileBuffer(compiler_, dir, base, d.text, out2, flags, true))
+			for (auto &g : parseDiagnostics(out2))
+				if (g.code == "W0050" && (g.file.empty() || fs::path(g.file).filename() == base)) diags.push_back(g);
+	}
 	json arr = typed;
 	for (auto &g : diags) {
 		if (!g.file.empty() && fs::path(g.file).filename() != base) { // reported inside another file
@@ -529,6 +536,91 @@ static json callItem(const std::string &label, int kind, const std::string &deta
 }
 static Callable noParams;
 
+// ---- named arguments: `f(%name = value)` -------------------------------------------------------------
+
+// What is written between the "(" of a call and the cursor: the arguments already finished (named ones by name) and the
+// one being typed.
+struct ArgInfo {
+	int commas = 0, positional = 0;
+	std::vector<std::string> named;
+	bool curNamed = false;    // the current argument starts with `%name`
+	std::string curName;      // that name (possibly partial)
+	bool atStart = true;      // the current argument has nothing but, maybe, a `%` and the word being typed
+	bool percent = false;     // ... and the `%` is there
+};
+static ArgInfo argInfo(const Doc &d, int open, int off) {
+	ArgInfo a;
+	std::vector<int> cur;
+	int depth = 0;
+	auto finish = [&]() {
+		if (cur.size() >= 2 && d.code[cur[0]].is("%") && d.code[cur[1]].kind == Tok::Ident) a.named.push_back(d.code[cur[1]].text);
+		else if (!cur.empty()) a.positional++;
+		cur.clear();
+	};
+	for (int i = open + 1; i < (int)d.code.size() && d.code[i].offset < off; i++) {
+		auto &t = d.code[i];
+		if (t.kind == Tok::Punct) {
+			if (t.is("(") || t.is("[") || t.is("{")) depth++;
+			else if (t.is(")") || t.is("]") || t.is("}")) { if (--depth < 0) break; }
+			else if (t.is(",") && depth == 0) { finish(); a.commas++; continue; }
+		}
+		cur.push_back(i);
+	}
+	a.curNamed = cur.size() >= 2 && d.code[cur[0]].is("%") && d.code[cur[1]].kind == Tok::Ident;
+	if (a.curNamed) a.curName = d.code[cur[1]].text;
+	a.percent = !cur.empty() && d.code[cur[0]].is("%");
+	size_t word = (cur.size() >= 1 && d.code[cur.back()].kind == Tok::Ident && d.code[cur.back()].end >= off) ? 1 : 0;
+	a.atStart = cur.empty() || (a.percent && cur.size() <= 1 + word) || (!a.percent && cur.size() == 1 && word == 1);
+	return a;
+}
+
+// the "(" of the call the cursor is in (code-token index), -1 when none
+static int enclosingCallOpen(const Doc &d, int off) {
+	int i = d.tokenBefore(off + 1);
+	while (i >= 0 && d.code[i].offset >= off) i--;
+	int depth = 0;
+	for (; i >= 0; i--) {
+		auto &t = d.code[i];
+		if (t.kind != Tok::Punct) continue;
+		if (t.is(")") || t.is("]")) depth++;
+		else if (t.is("[")) { if (depth > 0) depth--; }
+		else if (t.is("(")) { if (depth == 0) return i; depth--; }
+		else if ((t.is("{") || t.is("}")) && depth == 0) break;
+	}
+	return -1;
+}
+
+// every overload of the callee (built-in functions and methods have several), each with its parameter names
+static std::vector<Callable> calleeOverloads(const Resolver &r, const Target &t) {
+	std::vector<Callable> v;
+	if (t.kind == Target::BuiltinFnT && t.builtin) return builtinOverloads(*t.builtin);
+	if (t.kind == Target::BuiltinMethodT) {
+		for (auto *m : r.methodOverloads(t.recv, t.name))
+			if (m->typed) v.push_back(r.methodCallable(*m, t.recv));
+		return v;
+	}
+	Callable storage;
+	if (const Callable *c = r.callable(t, storage)) v.push_back(*c);
+	return v;
+}
+
+// `%name = ` items for the parameters not given yet. typedPercent: the user wrote the `%` already.
+static void namedArgItems(json &out, const std::vector<Callable> &ovs, const ArgInfo &a, bool typedPercent) {
+	std::set<std::string> seen(a.named.begin(), a.named.end());
+	for (auto &c : ovs)
+		for (size_t k = 0; k < c.params.size(); k++) {
+			auto &p = c.params[k];
+			if (p.variadic || p.name.empty() || p.name == "..." || (int)k < a.positional || p.name.compare(0, 2, "__") == 0) continue;
+			if (!seen.insert(p.name).second) continue;
+			std::string detail = p.type + (p.defaultText.empty() ? (p.optional ? " (optional)" : "") : " = " + p.defaultText);
+			json j = item("%" + p.name, KVariable, detail, "named argument of `" + c.name + "`");
+			j["insertText"] = (typedPercent ? "" : "%") + p.name + " = ";
+			j["filterText"] = p.name;
+			j["sortText"] = (typedPercent ? "0" : "zz") + p.name;
+			out.push_back(j);
+		}
+}
+
 static void addMembers(json &out, const Target &t, const Doc &d, const Resolver *r = nullptr, const Library *lib = nullptr) {
 	auto add = [&](json j) { out.push_back(std::move(j)); };
 	// reflection members every class and object has: __var_names__, __mro__, ...
@@ -639,6 +731,17 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 	int prev = d.tokenBefore(ws);
 	Resolver r(lib_, d);
 
+	// `%` at the start of an argument: the names of the parameters
+	if (prev >= 0 && d.code[prev].is("%") && d.code[prev].end == ws && prev >= 1 && (d.code[prev - 1].is("(") || d.code[prev - 1].is(","))) {
+		int open = enclosingCallOpen(d, off);
+		if (open >= 1 && d.code[open - 1].kind == Tok::Ident) {
+			ArgInfo a = argInfo(d, open, off);
+			if (a.atStart) {
+				namedArgItems(out, calleeOverloads(r, r.calleeAt(open - 1)), a, true);
+				return out;
+			}
+		}
+	}
 	// macros: `<<` at the start of a line
 	if (prev >= 0 && d.code[prev].is("<<") && d.code[prev].end == ws && (prev == 0 || d.code[prev - 1].line != d.code[prev].line)) {
 		static const std::map<std::string, std::string> ins = {{"import", "import>> \"$0\""}, {"if", "if>> $0"}, {"elif", "elif>> $0"}, {"else", "else>>"}, {"endif", "endif>>"},
@@ -797,6 +900,20 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 		for (auto &sg : b.sigs) all += (all.empty() ? "" : "\n") + sg;
 		add(callItem(b.name, KFunction, all, b.doc, builtinCallable(b)));
 	}
+	// `weak` / `acyclic`: field modifiers right after `let`, inside a class
+	if (prev >= 0 && d.code[prev].is("let") && d.enclosingClass(off) >= 0) {
+		add(item("weak", KKeyword, "field modifier", lib_.keywordDoc("weak")));
+		add(item("acyclic", KKeyword, "field modifier", lib_.keywordDoc("acyclic")));
+	}
+	// at the start of an argument: the named form `%name = value` of the callee's parameters
+	if (int open = enclosingCallOpen(d, off); open >= 1 && d.code[open - 1].kind == Tok::Ident && !d.code[open - 1].is("if") && !d.code[open - 1].is("while")) {
+		ArgInfo a = argInfo(d, open, off);
+		if (a.atStart && !a.percent) {
+			json named = json::array();
+			namedArgItems(named, calleeOverloads(r, r.calleeAt(open - 1)), a, false);
+			for (auto &j : named) out.push_back(j);
+		}
+	}
 	return out;
 }
 
@@ -880,6 +997,12 @@ json Server::hover(const Doc &d, int line, int col16) {
 			t.doc = tk.text == "module" ? "Module pragma, in the head of the file: `#module [name]`. The file is imported (`import f from \"m.ymm\"`), never run, so it needs no `main`. Names after a top-level `#private:` line are hidden from importers (`#public:` shows them again); a module imports only its public names (ModuleError otherwise)."
 			                            : "Named constraint: `#constraint Num = has __plus__, __minus__` then `define function f[T: Num](...)`. Checked at every instantiation (S0047 names the missing method).";
 		}
+		// `weak` and `acyclic` are modifiers only in `let weak self.x`, anywhere else they are names
+		if ((tk.text == "weak" || tk.text == "acyclic") && idx >= 1 && d.code[idx - 1].is("let") && idx + 2 < (int)d.code.size() &&
+		    (d.code[idx + 1].is("self") || d.code[idx + 1].is("obj")) && d.code[idx + 2].is(".")) {
+			t = Target(); t.kind = Target::KeywordT; t.name = tk.text; t.text = "let " + tk.text + " self.field: Class | None = None";
+			t.doc = lib_.keywordDoc(tk.text);
+		}
 		if (tk.text.size() > 4 && tk.text.compare(0, 2, "__") == 0)
 			if (const DunderInfo *du = lib_.dunder(tk.text); du && (t.kind == Target::None || t.kind == Target::KeywordT)) {
 				t = Target(); t.kind = Target::KeywordT; t.name = tk.text; t.text = tk.text; t.doc = std::string(du->kind == "hook" ? "hook: " : "reflection member: ") + du->doc;
@@ -930,8 +1053,11 @@ static std::vector<std::pair<int, int>> paramOffsets(const std::string &label) {
 	if (open == std::string::npos) return v;
 	int depth = 0;
 	size_t start = open + 1;
+	char quote = 0;
 	for (size_t i = open; i < label.size(); i++) {
 		char c = label[i];
+		if (quote) { if (c == '\\') i++; else if (c == quote) quote = 0; continue; }
+		if (c == '"' || c == '\'') { quote = c; continue; }
 		if (c == '(' || c == '[') depth++;
 		else if (c == ')' || c == ']') {
 			depth--;
@@ -950,99 +1076,180 @@ static std::vector<std::pair<int, int>> paramOffsets(const std::string &label) {
 
 json Server::signatureHelp(const Doc &d, int line, int col16) {
 	int off = d.toOffset(line, col16);
-	int i = d.tokenBefore(off + 1); // token ending at or before the cursor
-	while (i >= 0 && d.code[i].offset >= off) i--;
-	int depth = 0, commas = 0, open = -1;
-	for (; i >= 0; i--) {
-		auto &t = d.code[i];
-		if (t.kind != Tok::Punct) continue;
-		if (t.is(")") || t.is("]")) depth++;
-		else if (t.is("[")) { if (depth > 0) depth--; }
-		else if (t.is("(")) {
-			if (depth == 0) { open = i; break; }
-			depth--;
-		} else if (t.is(",") && depth == 0) commas++;
-		else if ((t.is("{") || t.is("}")) && depth == 0) break;
-	}
+	int open = enclosingCallOpen(d, off);
 	if (open < 1 || d.code[open - 1].kind != Tok::Ident) return nullptr;
+	ArgInfo ai = argInfo(d, open, off);
+	int commas = ai.commas;
 	Resolver r(lib_, d);
 	Target t = r.calleeAt(open - 1);
-	std::string label, docText;
-	std::vector<std::pair<int, int>> offs;
-	Callable storage;
-	if (t.kind == Target::BuiltinFnT && t.builtin->sigs.size() > 1) { // overloads: range(end), range(start, end), ...
-		json sigs = json::array();
-		int activeSig = 0;
-		for (size_t k = 0; k < t.builtin->sigs.size(); k++) {
-			auto &sg = t.builtin->sigs[k];
-			auto po = paramOffsets(sg);
-			json ps = json::array();
-			for (auto &o : po) ps.push_back({{"label", json::array({o.first, o.second})}});
-			json one = {{"label", sg}, {"parameters", ps}};
-			if (!t.builtin->doc.empty()) one["documentation"] = {{"kind", "markdown"}, {"value", t.builtin->doc}};
-			sigs.push_back(one);
+	// the parameter the cursor is at: the one a `%name` names, else the next one nobody has given yet
+	auto activeIn = [&](const std::vector<std::string> &names) {
+		if (ai.curNamed)
+			for (size_t k = 0; k < names.size(); k++) if (names[k] == ai.curName) return (int)k;
+		if (!ai.named.empty() || ai.curNamed) {
+			for (size_t k = 0; k < names.size(); k++)
+				if (std::find(ai.named.begin(), ai.named.end(), names[k]) == ai.named.end() && (int)k >= ai.positional) return (int)k;
 		}
-		// the first overload with room for the arguments typed so far
-		for (size_t k = 0; k < t.builtin->sigs.size(); k++) {
-			auto po = paramOffsets(t.builtin->sigs[k]);
-			if ((int)po.size() > commas || t.builtin->sigs[k].find('*') != std::string::npos) { activeSig = (int)k; break; }
+		if (names.empty()) return 0;
+		if (commas >= (int)names.size()) return (int)names.size() - 1;
+		return commas;
+	};
+	// does an overload have room for what is written (positions, and every `%name` is one of its parameters)?
+	auto fits = [&](const Callable &c) {
+		int n = 0;
+		bool var = false;
+		for (auto &p : c.params) { if (p.variadic) var = true; else n++; }
+		if (!var && ai.positional > n) return false;
+		for (auto &nm : ai.named) {
+			bool ok = false;
+			for (auto &p : c.params) if (p.name == nm) ok = true;
+			if (!ok) return false;
 		}
-		return {{"signatures", sigs}, {"activeSignature", activeSig}, {"activeParameter", commas}};
-	}
-	if (t.kind == Target::BuiltinMethodT) {
-		json sigs = json::array();
-		int activeSig = -1, k = 0;
-		for (auto *m : r.methodOverloads(t.recv, t.name)) {
-			if (!m->typed) continue;
-			Callable c = r.methodCallable(*m, t.recv);
-			std::string lb = c.label();
-			auto po = paramOffsets(lb);
-			json ps = json::array();
-			for (auto &o : po) ps.push_back({{"label", json::array({o.first, o.second})}});
-			json one = {{"label", lb}, {"parameters", ps}};
-			if (!c.doc.empty()) one["documentation"] = c.doc;
-			sigs.push_back(one);
-			if (activeSig < 0 && ((int)po.size() > commas || lb.find('*') != std::string::npos)) activeSig = k;
-			k++;
+		if (ai.curNamed && !ai.curName.empty()) {
+			bool ok = false;
+			for (auto &p : c.params) if (p.name.compare(0, ai.curName.size(), ai.curName) == 0) ok = true;
+			if (!ok) return false;
 		}
-		if (sigs.empty()) return nullptr;
-		return {{"signatures", sigs}, {"activeSignature", activeSig < 0 ? 0 : activeSig}, {"activeParameter", commas}};
-	}
-	if (t.kind == Target::BuiltinFnT) {
-		label = t.builtin->sig;
-		docText = t.builtin->doc;
-		offs = paramOffsets(label);
-	} else if (const Callable *c = r.callable(t, storage)) {
-		std::string q = t.qualifier;
-		if (t.kind == Target::ClassRef) q = t.mod ? t.mod->name : "";
-		label = c->label(t.kind == Target::LocalSymT ? "" : q);
-		docText = c->doc;
-		offs = paramOffsets(label);
+		return var || commas < n || ai.positional + (int)ai.named.size() < n || n == 0;
+	};
+	auto sigJson = [&](const Callable &c, const std::string &qual, const std::string &docText, int &activeOut) {
+		std::string lb = c.label(qual);
+		auto po = paramOffsets(lb);
+		json ps = json::array();
+		std::vector<std::string> names;
+		for (auto &p : c.params) names.push_back(p.name);
+		for (auto &o : po) ps.push_back({{"label", json::array({o.first, o.second})}});
+		json one = {{"label", lb}, {"parameters", ps}};
+		if (!docText.empty()) one["documentation"] = {{"kind", "markdown"}, {"value", docText}};
+		activeOut = po.empty() ? 0 : std::min<int>(activeIn(names), (int)po.size() - 1);
+		return one;
+	};
+	std::vector<Callable> ovs;
+	std::string qual, docText;
+	if (t.kind == Target::BuiltinFnT || t.kind == Target::BuiltinMethodT) {
+		ovs = calleeOverloads(r, t);
+		if (t.kind == Target::BuiltinFnT) docText = t.builtin->doc;
 	} else {
-		// a function that `import f from "file.ymm"` brought in
-		const Sym *found = nullptr;
-		const Doc *fd = nullptr;
-		for (auto &im : d.imports) {
-			if (!im.isFile || found) continue;
-			if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), d.code[open - 1].text) == im.names.end()) continue;
-			std::string path = resolveImportFile(d, im.module);
-			const Doc *w = path.empty() ? nullptr : loadFile(path);
-			if (!w) continue;
-			for (auto &sy : w->syms)
-				if (sy.owner < 0 && !sy.isPrivate && sy.kind == SymKind::Function && sy.name == d.code[open - 1].text) { found = &sy; fd = w; break; }
+		Callable storage;
+		if (const Callable *c = r.callable(t, storage)) {
+			qual = t.qualifier;
+			if (t.kind == Target::ClassRef) qual = t.mod ? t.mod->name : "";
+			if (t.kind == Target::LocalSymT) qual = "";
+			ovs.push_back(*c);
+			docText = c->doc;
+		} else {
+			// a function that `import f from "file.ymm"` brought in
+			const Sym *found = nullptr;
+			const Doc *fd = nullptr;
+			for (auto &im : d.imports) {
+				if (!im.isFile || found) continue;
+				if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), d.code[open - 1].text) == im.names.end()) continue;
+				std::string path = resolveImportFile(d, im.module);
+				const Doc *w = path.empty() ? nullptr : loadFile(path);
+				if (!w) continue;
+				for (auto &sy : w->syms)
+					if (sy.owner < 0 && !sy.isPrivate && sy.kind == SymKind::Function && sy.name == d.code[open - 1].text) { found = &sy; fd = w; break; }
+			}
+			if (!found || !fd) return nullptr;
+			ovs.push_back(symCallable(*found));
+			docText = "from " + fd->path;
 		}
-		if (!found || !fd) return nullptr;
-		Callable fc = symCallable(*found);
-		label = fc.label();
-		docText = "from " + fd->path;
-		offs = paramOffsets(label);
 	}
-	json params = json::array();
-	for (auto &o : offs) params.push_back({{"label", json::array({o.first, o.second})}});
-	int active = offs.empty() ? 0 : std::min<int>(commas, (int)offs.size() - 1);
-	json sig = {{"label", label}, {"parameters", params}};
-	if (!docText.empty()) sig["documentation"] = {{"kind", "markdown"}, {"value", docText}};
-	return {{"signatures", json::array({sig})}, {"activeSignature", 0}, {"activeParameter", active}};
+	if (ovs.empty()) return nullptr;
+	json sigs = json::array();
+	int activeSig = -1, activeParam = 0;
+	for (size_t k = 0; k < ovs.size(); k++) {
+		int ap = 0;
+		sigs.push_back(sigJson(ovs[k], qual, t.kind == Target::BuiltinMethodT ? ovs[k].doc : docText, ap));
+		if (activeSig < 0 && fits(ovs[k])) { activeSig = (int)k; activeParam = ap; }
+	}
+	if (activeSig < 0) {
+		activeSig = 0;
+		sigJson(ovs[0], qual, "", activeParam);
+	}
+	return {{"signatures", sigs}, {"activeSignature", activeSig}, {"activeParameter", activeParam}};
+}
+
+
+// ---- quick fixes -----------------------------------------------------------------------------------------
+
+json Server::codeActions(const Doc &d, const json &context) {
+	json out = json::array();
+	auto it = diags_.find(d.uri);
+	if (it == diags_.end() || !context.contains("diagnostics")) return out;
+	std::set<std::string> seen;
+	auto lineStr = [&](int l) { return l >= 0 && l < (int)d.lineStarts.size() ? d.lineText(l) : std::string(); };
+	auto add = [&](const std::string &title, const json &cd, int line, int c0, int c1, const std::string &text) {
+		if (!seen.insert(title + "@" + std::to_string(line) + ":" + std::to_string(c0)).second) return;
+		json edit = {{"range", range(d, line, c0, line, c1)}, {"newText", text}};
+		out.push_back({{"title", title}, {"kind", "quickfix"}, {"diagnostics", json::array({cd})},
+		               {"edit", {{"changes", {{d.uri, json::array({edit})}}}}}});
+	};
+	for (auto &cd : context["diagnostics"]) {
+		std::string code = cd.value("code", "");
+		int line = cd["range"]["start"]["line"].get<int>();
+		const Diag *g = nullptr;
+		for (auto &x : it->second) if (x.code == code && x.line == line) { g = &x; break; }
+		if (!g) continue;
+		// the compiler's own suggestion (`= suggestion:` and the new text of the line): W0051 `%name`, W0044 `const`, ...
+		if (g->fixLine >= 0 && g->fixLine < (int)d.lineStarts.size()) {
+			std::string title;
+			for (auto &n : g->notes) if (n.compare(0, 12, "suggestion: ") == 0) { title = n.substr(12); break; }
+			if (!title.empty()) {
+				title[0] = (char)std::toupper((unsigned char)title[0]);
+				add(title, cd, g->fixLine, 0, d.lineLength(g->fixLine), g->fixText);
+			}
+		}
+		// W0050: `weak` or `acyclic` on a field of the cycle (the help lines name the fields)
+		if (g->code == "W0050") {
+			static const std::regex fld(R"(\(field '(\w+)\.(\w+)'(?:, line (\d+))?\))");
+			for (auto &n : g->notes) {
+				std::smatch m;
+				if (!std::regex_search(n, m, fld)) continue;
+				bool weak = n.find("let weak ") != std::string::npos, acyc = n.find("let acyclic ") != std::string::npos;
+				if (!weak && !acyc) continue;
+				std::string cls = m[1], field = m[2];
+				std::regex decl("\\blet\\s+(?:(?:const|public|private|protected|cached)\\s+)*self\\." + field + "\\b");
+				int fl = -1;
+				if (m[3].matched) fl = std::atoi(m[3].str().c_str()) - 1;
+				std::string lt = lineStr(fl);
+				std::smatch dm;
+				if (fl < 0 || !std::regex_search(lt, dm, decl)) {
+					fl = -1;
+					for (int l = g->line; l < (int)d.lineStarts.size() && l < g->line + 400; l++) {
+						std::string x = lineStr(l);
+						if (std::regex_search(x, dm, decl)) { fl = l; lt = x; break; }
+					}
+				}
+				if (fl < 0) continue;
+				if (lt.find("weak") != std::string::npos && lt.find("weak") < (size_t)(dm.position() + dm.length())) continue;
+				if (lt.find("acyclic") != std::string::npos && lt.find("acyclic") < (size_t)(dm.position() + dm.length())) continue;
+				static const std::regex letRe(R"(\blet\s+)");
+				std::smatch lm;
+				if (!std::regex_search(lt, lm, letRe)) continue;
+				int at = (int)(lm.position() + lm.length());
+				if (weak) add("Make field `" + field + "` weak", cd, fl, at, at, "weak ");
+				else add("Mark field `" + field + "` acyclic", cd, fl, at, at, "acyclic ");
+			}
+		}
+		// a weak field with a wrong type: E0008 (dynamic and parser) or S0073 (checker)
+		if (g->code == "S0073" || (g->code == "E0008" && g->message.find("`weak` field") != std::string::npos)) {
+			std::string lt = lineStr(g->line);
+			static const std::regex wk(R"(\blet\s+(?:const\s+)?(weak)\s+)");
+			std::smatch wm;
+			if (std::regex_search(lt, wm, wk)) {
+				int s0 = (int)wm.position(1), s1 = (int)(wm.position() + wm.length());
+				add("Remove `weak`", cd, g->line, s0, s1, "");
+				static const std::regex ty(R"(self\.\w+\s*:\s*([A-Za-z_][\w.]*)\s*(=|$))");
+				std::smatch tm;
+				if (std::regex_search(lt, tm, ty) && tm[1] != "None") {
+					int e = (int)(tm.position(1) + tm.length(1));
+					add("Make the type `" + tm[1].str() + " | None`", cd, g->line, e, e, " | None");
+				}
+			}
+		}
+	}
+	return out;
 }
 
 // ---- inlay hints: ": Type" after variables, "name:" before arguments -----------------------------
@@ -1461,9 +1668,10 @@ void Server::handle(const json &msg) {
 			if (params.contains("initializationOptions")) applySettings(params["initializationOptions"]);
 			else applySettings(json::object());
 			json caps = {{"textDocumentSync", {{"openClose", true}, {"change", 1}, {"save", {{"includeText", false}}}}},
-				{"completionProvider", {{"triggerCharacters", json::array({".", "<", "#", "\"", "/"})}, {"resolveProvider", false}}},
+				{"completionProvider", {{"triggerCharacters", json::array({".", "<", "#", "\"", "/", "%"})}, {"resolveProvider", false}}},
 				{"hoverProvider", true},
 				{"signatureHelpProvider", {{"triggerCharacters", json::array({"(", ","})}}},
+				{"codeActionProvider", {{"codeActionKinds", json::array({"quickfix"})}}},
 				{"inlayHintProvider", true},
 				{"semanticTokensProvider", {{"legend", {{"tokenTypes", json::array({"namespace", "class", "enum", "enumMember", "function", "method", "property", "parameter", "variable", "type", "macro"})},
 				                                         {"tokenModifiers", json::array({"declaration", "readonly", "defaultLibrary"})}}},
@@ -1544,6 +1752,9 @@ void Server::handle(const json &msg) {
 			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
 			auto &rg = params["range"];
 			reply(id, d ? inlayHints(*d, rg["start"]["line"].get<int>(), rg["end"]["line"].get<int>()) : json::array());
+		} else if (method == "textDocument/codeAction") {
+			Doc *d = doc(params["textDocument"]["uri"].get<std::string>());
+			reply(id, d ? codeActions(*d, params.value("context", json::object())) : json::array());
 		} else if (method == "textDocument/signatureHelp") {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return signatureHelp(d, l, c); }));
 		} else if (method == "textDocument/definition") {

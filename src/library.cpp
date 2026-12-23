@@ -1,5 +1,6 @@
 #include "library.hpp"
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -26,13 +27,55 @@ static std::string str(const json &j, const char *k) {
 	return it->dump();
 }
 
+static std::string trimWs(const std::string &s) {
+	size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
+	return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+
+Param parseParamText(const std::string &text) {
+	Param p;
+	std::string t = trimWs(text);
+	for (const char *m : {"@const ", "@", "$", "const "}) {
+		size_t n = std::char_traits<char>::length(m);
+		if (t.compare(0, n, m) == 0 && t.size() > n) { p.mods = m; t = trimWs(t.substr(n)); break; }
+	}
+	if (!t.empty() && t[0] == '*') { p.variadic = p.optional = true; t = trimWs(t.substr(1)); }
+	size_t i = 0;
+	while (i < t.size() && (std::isalnum((unsigned char)t[i]) || t[i] == '_')) i++;
+	size_t j = i;
+	while (j < t.size() && t[j] == ' ') j++;
+	std::string rest = t;
+	if (i > 0 && j < t.size() && t[j] == ':') { p.name = t.substr(0, i); rest = trimWs(t.substr(j + 1)); }
+	else if (i > 0 && i == t.size() && p.variadic) { p.name = t; rest = ""; } // `*values`
+	// a default: the first " = " outside quotes and brackets
+	int depth = 0;
+	char q = 0;
+	for (size_t k = 0; k < rest.size(); k++) {
+		char c = rest[k];
+		if (q) { if (c == '\\') k++; else if (c == q) q = 0; continue; }
+		if (c == '"' || c == '\'') q = c;
+		else if (c == '[' || c == '(') depth++;
+		else if (c == ']' || c == ')') depth--;
+		else if (c == '=' && depth == 0 && k > 0 && rest[k - 1] == ' ') {
+			p.defaultText = trimWs(rest.substr(k + 1));
+			rest = trimWs(rest.substr(0, k));
+			p.optional = true;
+			break;
+		}
+	}
+	if (!rest.empty() && rest.back() == '?') { p.optional = true; rest.pop_back(); }
+	p.type = rest;
+	return p;
+}
+
 std::string Callable::label(const std::string &qualifier) const {
 	std::string s = qualifier.empty() ? name : qualifier + "." + name;
 	s += "(";
 	for (size_t i = 0; i < params.size(); i++) {
 		if (i) s += ", ";
-		s += params[i].mods + (params[i].variadic ? "*" : "") + params[i].name + (params[i].optional && !params[i].variadic ? "?" : "");
+		s += params[i].mods + (params[i].variadic ? "*" : "") + params[i].name + (params[i].optional && !params[i].variadic && params[i].defaultText.empty() ? "?" : "");
 		if (!params[i].type.empty()) s += ": " + params[i].type;
+		if (!params[i].defaultText.empty()) s += " = " + params[i].defaultText;
 	}
 	s += ")";
 	if (!returns.empty()) s += " -> " + returns;
@@ -88,7 +131,11 @@ static std::vector<std::string> splitTop(const std::string &s, char sep) {
 	std::vector<std::string> out;
 	int depth = 0;
 	std::string cur;
-	for (char ch : s) {
+	char quote = 0;
+	for (size_t k = 0; k < s.size(); k++) {
+		char ch = s[k];
+		if (quote) { cur += ch; if (ch == '\\' && k + 1 < s.size()) cur += s[++k]; else if (ch == quote) quote = 0; continue; }
+		if (ch == '"' || ch == '\'') { quote = ch; cur += ch; continue; }
 		if (ch == '[' || ch == '(') depth++;
 		if (ch == ']' || ch == ')') depth--;
 		if (ch == sep && depth == 0) { out.push_back(cur); cur.clear(); continue; }
@@ -101,6 +148,7 @@ static std::string trimSp(std::string x) {
 	size_t a = x.find_first_not_of(" \t"), b = x.find_last_not_of(" \t");
 	return a == std::string::npos ? std::string() : x.substr(a, b - a + 1);
 }
+std::vector<std::string> splitParamList(const std::string &s) { return splitTop(s, ','); }
 
 struct Row {
 	bool at = false; // a leading '@': a module function, a static function or a constructor
@@ -130,11 +178,14 @@ static bool parseRow(const std::string &row0, Row &out) {
 	for (auto &a : splitTop(row.substr(open + 1, close - open - 1), ',')) {
 		std::string t = trimSp(a);
 		if (t.empty()) continue;
-		Param p;
-		p.name = "arg" + std::to_string(++n);
-		if (t[0] == '*') { p.variadic = p.optional = true; t = trimSp(t.substr(1)); }
-		else if (!t.empty() && t.back() == '?') { p.optional = true; t.pop_back(); }
-		p.type = t;
+		Param p = parseParamText(t);
+		++n;
+		if (p.name.empty()) { // an older row: only types
+			p.name = "arg" + std::to_string(n);
+			if (t[0] == '*') { p.variadic = p.optional = true; t = trimSp(t.substr(1)); }
+			else if (!t.empty() && t.back() == '?') { p.optional = true; t.pop_back(); }
+			p.type = t;
+		}
 		out.fn.params.push_back(p);
 	}
 	out.fn.sig = row0;

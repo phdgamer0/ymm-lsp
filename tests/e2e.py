@@ -288,7 +288,7 @@ src6 = ('define class C: {\n'                                   # 0
 open_doc("misc.ymm", src6)
 hints = request("textDocument/inlayHint", {"textDocument": {"uri": uri("misc.ymm")}, "range": {"start": {"line": 0, "character": 0}, "end": {"line": 24, "character": 0}}})["result"]
 hl = {(h["position"]["line"], h["label"]) for h in hints}
-want = {(2, "-> self"), (5, "-> None"), (13, "-> str"), (14, ": int | bool"), (16, ": None"), (17, ": NoType"), (19, "end:"), (20, "start:"), (20, "end:"), (21, ": bool")}
+want = {(2, "-> self"), (5, "-> None"), (13, "-> str"), (14, ": int | bool"), (16, ": None"), (17, ": NoType"), (19, "stop:"), (20, "start:"), (20, "stop:"), (21, ": bool")}
 check(want <= hl and not any(l == 10 for l, _ in hl if _.startswith("->")), "hints: unions, None, NoType, -> None/self/inferred, range overloads (%s)" % sorted(hl))
 q = [lab for l, lab in hl if l == 18]
 check(q == [": int"] or ": int" in q, "a declared return type gives the call's type (%s)" % q)
@@ -517,6 +517,120 @@ if HAVE_COMPILER:
     open_doc("conc.ymm", '#mode=strict\ndefine function w(const n: int) -> int: { return n }\ndefine function main() -> None: {\n   let t := spawn w(2) at low\n   let ch := Channel[int](1)\n   ch.send(1)\n   select: {\n      when ch.recv() as v: { println(v) }\n      after 1.0: { println(0) }\n   }\n   println(t.join())\n}\n')
     d = wait_diag(uri("conc.ymm"), lambda d: True)
     check(d == [], "spawn / select / Channel / `at low` pass through ymm -c without diagnostics (%s)" % d)
+
+# --- weak / acyclic fields, named arguments, eprint (language of 2026-12-24) -------------------------------------
+def apply_edit(text, edit):
+    lines = text.split("\n")
+    r = edit["range"]; a, b = r["start"], r["end"]
+    assert a["line"] == b["line"]
+    ln = lines[a["line"]]
+    lines[a["line"]] = ln[:a["character"]] + edit["newText"] + ln[b["character"]:]
+    return "\n".join(lines)
+def actions_for(name, diags, code):
+    ds = [x for x in diags if x.get("code") == code]
+    out = []
+    for x in ds:
+        r = request("textDocument/codeAction", {"textDocument": {"uri": uri(name)}, "range": x["range"], "context": {"diagnostics": [x]}})["result"]
+        out += r
+    return out
+caps_ok = "codeActionProvider" in caps
+check(caps_ok, "initialize advertises codeActionProvider")
+if HAVE_COMPILER:
+    cyc = ('#mode=strict\ndefine class N: {\n   #public:\n      define function __construct__() -> object: {\n'
+           '         let self.next: N | None = None\n         let self.prev: N | None = None\n      }\n   #protected:\n   #private:\n}\n'
+           'define function main() -> None: { println(1) }\n')
+    open_doc("cyc.ymm", cyc)
+    d = wait_diag(uri("cyc.ymm"), lambda d: any(x.get("code") == "W0050" for x in d))
+    check(d is not None and any(x.get("code") == "W0050" and x["severity"] == 2 for x in d), "W0050 reference-cycle arrives as a warning (%s)" % [x.get("code") for x in d or []])
+    acts = actions_for("cyc.ymm", d or [], "W0050")
+    titles = [a["title"] for a in acts]
+    check("Make field `prev` weak" in titles and "Mark field `next` acyclic" in titles, "quick fixes for W0050: weak and acyclic (%s)" % titles)
+    for a in acts:
+        if a["title"] == "Make field `prev` weak":
+            fixed = apply_edit(cyc, a["edit"]["changes"][uri("cyc.ymm")][0])
+            check("let weak self.prev: N | None" in fixed and "let self.next" in fixed, "the weak fix edits only the field")
+    both = cyc.replace("let self.next", "let acyclic self.next").replace("let self.prev", "let weak self.prev")
+    open_doc("cyc2.ymm", both)
+    d = wait_diag(uri("cyc2.ymm"), lambda d: True)
+    check(d is not None and not any(x.get("code") in ("W0050", "S0073") or x["severity"] == 1 for x in d), "weak and acyclic fields: no W0050, no error (%s)" % [x.get("code") for x in d or []])
+    bad = '#mode=strict\ndefine class P: {\n   #public:\n      define function __construct__() -> object: {\n         let weak self.up: P = P()\n      }\n   #protected:\n   #private:\n}\ndefine function main() -> None: { println(1) }\n'
+    open_doc("badweak.ymm", bad)
+    d = wait_diag(uri("badweak.ymm"), lambda d: any(x["severity"] == 1 for x in d))
+    acts = actions_for("badweak.ymm", d or [], "E0008")
+    titles = [a["title"] for a in acts]
+    check("Remove `weak`" in titles and "Make the type `P | None`" in titles, "quick fixes for a weak field with a wrong type (%s)" % titles)
+    for a in acts:
+        if a["title"] == "Remove `weak`":
+            check("let self.up: P = P()" in apply_edit(bad, a["edit"]["changes"][uri("badweak.ymm")][0]), "Remove `weak` leaves a plain field")
+    bare = 'define function f(a, b): {\n   return a + b\n}\ndefine function main(): {\n   println(f(a = 1, b = 2))\n   println(f(%a = 1, %b = 2))\n   eprintln("x")\n   println("a,b".replace(%old = ",", %new = ";"))\n   println(7 %2)\n}\n'
+    open_doc("bare.ymm", bare)
+    d = wait_diag(uri("bare.ymm"), lambda d: any(x.get("code") == "W0051" for x in d))
+    check(d is not None and sum(1 for x in d if x.get("code") == "W0051") == 2 and not any(x["severity"] == 1 for x in d), "W0051 for the two bare names only, no error on %%name, eprintln, a %%b (%s)" % [(x.get("code"), x["range"]["start"]["line"]) for x in d or []])
+    acts = actions_for("bare.ymm", d or [], "W0051")
+    check(len(acts) == 2 and all("%" in a["title"] for a in acts), "W0051 quick fix writes the named argument with %% (%s)" % [a["title"] for a in acts])
+    if acts:
+        fixed = apply_edit(bare, acts[0]["edit"]["changes"][uri("bare.ymm")][0])
+        check("f(%a = 1, b = 2)" in fixed, "the fix replaces the line (%s)" % fixed.split("\n")[4])
+
+# completion, signature help, hover
+na = ('define function box(w, h = 2, depth: int = 3): {\n'                 # 0
+      '   return w * h\n'                                                   # 1
+      '}\n'                                                                 # 2
+      'define function main(): {\n'                                         # 3
+      '   let a = box(%)\n'                                                 # 4
+      '   let b = box(1, %h = 5, )\n'                                       # 5
+      '   let c = "x".replace(%)\n'                                         # 6
+      '   let e = round(2.5, )\n'                                           # 7
+      '   let m = 7 %2\n'                                                   # 8
+      '   let n = box(1, )\n'                                               # 9
+      '   eprintln("x")\n'                                                  # 10
+      '   let weak = 3\n'                                                   # 11
+      '   println(weak)\n'                                                  # 12
+      '}\n')
+def at(text, line, needle): return text.split("\n")[line].index(needle) + len(needle)
+open_doc("na.ymm", na)
+c = labels(request("textDocument/completion", td("na.ymm", 4, at(na, 4, "box(%"))))
+check(c == ["%w", "%h", "%depth"] or sorted(c) == ["%depth", "%h", "%w"], "completion after `%%` in box(%%) lists the parameters (" + str(c) + ")")
+items = request("textDocument/completion", td("na.ymm", 4, at(na, 4, "box(%")))["result"]
+items = items.get("items", []) if isinstance(items, dict) else items
+check(all(i["insertText"].endswith(" = ") and not i["insertText"].startswith("%") for i in items), "after a typed `%` the insert text is `name = `")
+c = labels(request("textDocument/completion", td("na.ymm", 5, at(na, 5, "5, "))))
+check("%depth" in c and "%h" not in c and "%w" not in c, "named parameters already given are not offered (" + str([x for x in c if x.startswith("%")]) + ")")
+items = request("textDocument/completion", td("na.ymm", 5, at(na, 5, "5, ")))["result"]
+items = items.get("items", []) if isinstance(items, dict) else items
+check([i["insertText"] for i in items if i["label"] == "%depth"] == ["%depth = "], "at an argument start the insert text carries the %")
+c = labels(request("textDocument/completion", td("na.ymm", 6, at(na, 6, "replace(%"))))
+check({"%old", "%new", "%count", "%mutate"} <= set(c) or {"%old", "%new"} <= set(c), "named parameters of a built-in method (" + str([x for x in c if x.startswith("%")]) + ")")
+c = labels(request("textDocument/completion", td("na.ymm", 7, at(na, 7, "2.5, "))))
+check("%digits" in c and "%x" not in c, "named parameter of a built-in function, the positional one is taken (" + str([x for x in c if x.startswith("%")]) + ")")
+c = labels(request("textDocument/completion", td("na.ymm", 8, at(na, 8, "7 %"))))
+check(not any(x.startswith("%") for x in c), "no named parameters after `7 %` (modulo)")
+c = labels(request("textDocument/completion", td("na.ymm", 9, at(na, 9, "box(1, "))))
+check({"%h", "%depth"} <= set(c) and "%w" not in c, "an argument start offers the named form next to the normal names (" + str([x for x in c if x.startswith("%")][:5]) + ")")
+s = request("textDocument/signatureHelp", td("na.ymm", 5, at(na, 5, "5, ")))["result"]
+check(s and s["signatures"][0]["label"] == "box(w, h = 2, depth: int = 3)" and s["activeParameter"] == 2, "signature help shows defaults, the next free parameter is active (" + str((s and (s["signatures"][0]["label"], s["activeParameter"]))) + ")")
+na2 = na.replace("box(1, %h = 5, )", "box(1, %depth = 5)")
+open_doc("na2.ymm", na2)
+s = request("textDocument/signatureHelp", td("na2.ymm", 5, at(na2, 5, "%depth")))["result"]
+check(s and s["activeParameter"] == 2, "a `%depth` argument makes `depth` the active parameter (" + str((s and s["activeParameter"])) + ")")
+s = request("textDocument/signatureHelp", td("na.ymm", 6, at(na, 6, "replace(%")))["result"]
+check(s and "str.replace" in s["signatures"][0]["label"] or (s and s["signatures"][0]["label"].startswith("replace(old: str, new: str")), "signature help of a built-in method has names and types (" + str((s and s["signatures"][0]["label"])) + ")")
+s = request("textDocument/signatureHelp", td("na.ymm", 7, at(na, 7, "2.5, ")))["result"]
+check(s and s["signatures"][0]["label"].startswith("round(x: num)") and len(s["signatures"]) >= 2 and s["activeSignature"] == 1 and s["activeParameter"] == 1, "round(2.5, ): second overload, digits is active (" + str((s and (s["activeSignature"], s["activeParameter"], [x["label"] for x in s["signatures"]]))) + ")")
+h = request("textDocument/hover", td("na.ymm", 10, 5))["result"]
+check(h and "eprintln" in h["contents"]["value"] and "standard error" in h["contents"]["value"], "hover on eprintln (" + repr(h and h["contents"]["value"][:60]) + ")")
+cls = ('#mode=strict\ndefine class N: {\n   #public:\n      define function __construct__() -> object: {\n         let weak self.p: N | None = None\n         let acyclic self.q: N | None = None\n      }\n   #protected:\n   #private:\n}\n')
+open_doc("wk.ymm", cls)
+h = request("textDocument/hover", td("wk.ymm", 4, at(cls, 4, "let weak") - 1))["result"]
+check(h and "weak" in h["contents"]["value"] and "None" in h["contents"]["value"], "hover on the `weak` modifier")
+h = request("textDocument/hover", td("wk.ymm", 5, at(cls, 5, "let acyclic") - 1))["result"]
+check(h and "acyclic" in h["contents"]["value"] and "W0050" in h["contents"]["value"], "hover on the `acyclic` modifier")
+h = request("textDocument/hover", td("na.ymm", 11, at(na, 11, "let weak") - 1))["result"]
+check(not h or "modifier" not in json.dumps(h), "`let weak = 3`: weak is an ordinary name, no modifier hover")
+c = labels(request("textDocument/completion", td("wk.ymm", 4, at(cls, 4, "let "))))
+check({"weak", "acyclic"} <= set(c), "`weak` and `acyclic` are offered after `let` inside a class")
+c = labels(request("textDocument/completion", td("na.ymm", 11, at(na, 11, "let "))))
+check("acyclic" not in c, "... but not after `let` outside a class")
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

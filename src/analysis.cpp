@@ -744,6 +744,7 @@ int Resolver::exprStartBefore(int idx) const {
 			if (i > 0 && c[i - 1].kind == Tok::Ident && !c[i - 1].is("if") && !c[i - 1].is("while") && !c[i - 1].is("return") && !c[i - 1].is("in")) { i--; }
 			else if (c[i].text == "(") return i; // a parenthesized expression
 		}
+		if (c[i].kind == Tok::String || c[i].kind == Tok::FString || c[i].kind == Tok::Number) return i; // "a,b".replace(...)
 		if (c[i].kind != Tok::Ident && !(c[i].kind == Tok::Punct && c[i].text == "(")) return i + 1;
 		if (i >= 1 && c[i - 1].is(".") && c[i - 1].line == c[i].line) { i -= 2; continue; }
 		return i;
@@ -832,7 +833,7 @@ Target Resolver::callOf(const Target &callee, int depth, int argc) const {
 			if (!m->typed) continue;
 			int req = 0, max = 0;
 			bool var = false;
-			for (auto &p : m->params) { if (!p.empty() && p[0] == '*') var = true; else { max++; if (p.back() != '?') req++; } }
+			for (auto &p : m->params) { Param q = parseParamText(p); if (q.variadic) var = true; else { max++; if (!q.optional) req++; } }
 			if (argc < 0 || (argc >= req && (var || argc <= max))) { pick = m; break; }
 		}
 		if (!pick) return none;
@@ -1522,7 +1523,7 @@ Callable symCallable(const Sym &s) {
 		q.variadic = !txt.empty() && txt[0] == '*';
 		size_t eq = txt.find('=');
 		q.optional = eq != std::string::npos;
-		if (eq != std::string::npos) txt = txt.substr(0, eq);
+		if (eq != std::string::npos) { q.defaultText = trimP(txt.substr(eq + 1)); txt = txt.substr(0, eq); }
 		size_t colon = txt.find(':');
 		if (colon != std::string::npos) {
 			// Type(default) makes the parameter optional; Type() and A() | B() only name types
@@ -1531,7 +1532,7 @@ Callable symCallable(const Sym &s) {
 			std::string inside;
 			for (char ch : raw) {
 				if (ch == '(') { if (depth++ == 0) { inside.clear(); continue; } }
-				else if (ch == ')') { if (--depth == 0) { if (!trimP(inside).empty()) q.optional = true; continue; } }
+				else if (ch == ')') { if (--depth == 0) { if (!trimP(inside).empty()) { q.optional = true; q.defaultText = trimP(inside); } continue; } }
 				if (depth > 0) inside += ch;
 				else ty += ch;
 			}
@@ -1553,6 +1554,13 @@ Callable symCallable(const Sym &s) {
 
 static Callable sigCallable(const std::string &name, const std::string &doc, const std::string &sig);
 
+std::vector<Callable> builtinOverloads(const BuiltinFn &b) {
+	std::vector<Callable> v;
+	for (auto &sg : b.sigs) v.push_back(sigCallable(b.name, b.doc, sg));
+	if (v.empty()) v.push_back(sigCallable(b.name, b.doc, b.sig));
+	return v;
+}
+
 Callable builtinCallable(const BuiltinFn &b, int argc) {
 	// the overload taking argc arguments (range(end) / range(start, end) / ...), else the first
 	if (argc >= 0)
@@ -1573,22 +1581,28 @@ static Callable sigCallable(const std::string &name, const std::string &doc, con
 	c.sig = sig;
 	size_t o = sig.find('('), e = sig.rfind(')');
 	if (o == std::string::npos || e == std::string::npos || e <= o + 1) return c;
-	std::string in = sig.substr(o + 1, e - o - 1);
-	size_t p = 0;
-	while (p <= in.size()) {
-		size_t q = in.find(',', p);
-		std::string t = trimP(in.substr(p, q == std::string::npos ? std::string::npos : q - p));
-		Param pr;
-		size_t first = in.find_first_not_of(' ', p);
-		pr.variadic = first != std::string::npos && in[first] == '*';
-		if (!t.empty() && t.back() == '?') { pr.optional = true; t.pop_back(); }
-		size_t colon = t.find(':');
-		pr.name = trimP(t.substr(0, colon));
-		while (!pr.name.empty() && (pr.name[0] == '@' || pr.name[0] == '$')) { pr.mods += pr.name[0]; pr.name.erase(0, 1); }
-		if (!pr.name.empty() && pr.name != "...") c.params.push_back(pr);
-		if (q == std::string::npos) break;
-		p = q + 1;
+	int depth = 0; // the ")" that closes the list: a "->" result may hold parentheses of its own
+	char q = 0;
+	for (size_t k = o; k < sig.size(); k++) {
+		char ch = sig[k];
+		if (q) { if (ch == '\\') k++; else if (ch == q) q = 0; continue; }
+		if (ch == '"' || ch == '\'') q = ch;
+		else if (ch == '(' || ch == '[') depth++;
+		else if (ch == ')' || ch == ']') { if (--depth == 0) { e = k; break; } }
 	}
+	for (auto &t : splitParamList(sig.substr(o + 1, e - o - 1))) {
+		Param pr = parseParamText(t);
+		if (pr.name.empty()) { // an old hand-written signature: `name?`, `*values`
+			std::string x = trimP(t);
+			if (!x.empty() && x.back() == '?') { pr.optional = true; x.pop_back(); }
+			pr.name = x;
+			pr.type.clear();
+			while (!pr.name.empty() && (pr.name[0] == '@' || pr.name[0] == '$')) { pr.mods += pr.name[0]; pr.name.erase(0, 1); }
+		}
+		if (!pr.name.empty() && pr.name != "...") c.params.push_back(pr);
+	}
+	size_t arrow = sig.find("->", e);
+	if (arrow != std::string::npos) c.returns = trimP(sig.substr(arrow + 2));
 	return c;
 }
 
@@ -1647,11 +1661,11 @@ Callable Resolver::methodCallable(const BuiltinMethod &m, const std::string &rec
 	Callable c;
 	c.name = m.name;
 	for (auto &p : m.params) {
-		Param q;
-		std::string t = p;
-		if (!t.empty() && t[0] == '*') { q.variadic = true; t = t.substr(1); }
-		if (!t.empty() && t.back() == '?') { q.optional = true; t.pop_back(); }
-		q.name = substVars(t, b, recvType); // no parameter names in the table: the type stands for it
+		Param q = parseParamText(p);
+		if (q.name.empty()) { // a row without names: the type stands for it
+			q.name = substVars(q.type, b, recvType);
+			q.type.clear();
+		} else q.type = substVars(q.type, b, recvType);
 		c.params.push_back(q);
 	}
 	c.returns = methodResult(m, recvType);

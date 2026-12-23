@@ -32,6 +32,7 @@ std::vector<Diag> parseDiagnostics(const std::string &output) {
 	static const std::regex headNoName(R"(^(error|warning)\[(\w+)\]:\s*(.*)$)");
 	static const std::regex arrow(R"(^\s*-->\s*(.*):(\d+):(\d+))");
 	static const std::regex note(R"(^\s*=\s*(\w+):\s*(.*)$)");
+	static const std::regex fix(R"(^\s*(\d+) ~ (.*)$)");
 	static const std::regex caret(R"(^\s*\|\s?(\s*)(\^+))");
 	std::vector<Diag> out;
 	Diag *cur = nullptr;
@@ -62,6 +63,11 @@ std::vector<Diag> parseDiagnostics(const std::string &output) {
 			srcLine = cur->line + 1;
 		} else if (std::regex_match(l, m, note)) {
 			cur->notes.push_back(m[1].str() + ": " + m[2].str());
+		} else if (std::regex_match(l, m, fix)) { // the line as `suggestion:` would have it
+			if (cur->fixLine < 0 && !cur->notes.empty() && cur->notes.back().compare(0, 11, "suggestion:") == 0) {
+				cur->fixLine = std::max(0, std::atoi(m[1].str().c_str()) - 1);
+				cur->fixText = m[2];
+			}
 		} else if (std::regex_search(l, m, caret) && l.find('|') != std::string::npos && l.find_first_not_of(" \t") == l.find('|')) {
 			cur->length = std::max<int>(1, (int)m[2].length());
 			// a caret row sits under the source row; trust its column only if it agrees with the arrow
@@ -117,7 +123,7 @@ bool runCommand(const std::vector<std::string> &argv, const std::string &cwd, st
 }
 
 bool compileBuffer(const std::string &compiler, const std::string &docDir, const std::string &baseName, const std::string &text,
-	std::string &output, const std::vector<std::string> &flags) {
+	std::string &output, const std::vector<std::string> &flags, bool emitCpp) {
 	std::error_code ec;
 	std::string tmpl = (fs::temp_directory_path(ec) / "ymm-lsp-XXXXXX").string();
 	std::vector<char> t(tmpl.begin(), tmpl.end());
@@ -138,9 +144,10 @@ bool compileBuffer(const std::string &compiler, const std::string &docDir, const
 			count++;
 		}
 	}
-	std::vector<std::string> argv{compiler, "-c"};
+	std::vector<std::string> argv{compiler, emitCpp ? "--emit-cpp" : "-c"};
 	for (auto &f : flags) argv.push_back(f); // -D NAME, --release
 	argv.push_back(base);
+	if (emitCpp) { argv.push_back("-o"); argv.push_back("ymm-lsp-out.cpp"); }
 	bool ok = runCommand(argv, dir.string(), output, 15000);
 	fs::remove_all(dir, ec); // removes the symlinks, not their targets
 	return ok;

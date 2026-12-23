@@ -11,6 +11,8 @@ struct Diag {
 	std::string file;                // file named in the "-->" line
 	int line = 0, col = 0, length = 1; // 0-based line, 0-based byte column, caret count
 	std::vector<std::string> notes;  // help / note / suggestion lines, "help: ..." etc.
+	int fixLine = -1;                // the compiler's suggestion: line `fixLine` (0-based) becomes `fixText`; -1 when none
+	std::string fixText;
 };
 
 // Parse compiler output. Blocks start with "error[E0041 Name]: msg" or "warning[W0001 name]: msg".
@@ -20,7 +22,8 @@ std::vector<Diag> parseDiagnostics(const std::string &output);
 // are symlinked there so relative imports work, and nothing lands in the user's tree.
 // `baseName` is the file name shown in messages. Returns false if the compiler could not be run.
 bool compileBuffer(const std::string &compiler, const std::string &docDir, const std::string &baseName, const std::string &text,
-	std::string &output, const std::vector<std::string> &flags = {});
+	std::string &output, const std::vector<std::string> &flags = {}, bool emitCpp = false);
+// emitCpp: `ymm --emit-cpp` instead of `-c` (the native-only lints, W0050, come from that run); the C++ is discarded.
 
 // `ymm explain CODE` output ("" if unavailable). Cached.
 std::string explainCode(const std::string &compiler, const std::string &code);

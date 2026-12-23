@@ -96,6 +96,22 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
   Unknown types are never reported.
 - Without a compiler everything but compiler diagnostics works; one `window/showMessage` warning is sent.
 
+- New in 0.4 (the language of 2026-12-24):
+  - `weak` / `acyclic` fields: hover on the modifier (only in `let weak self.x`, `let acyclic obj.x`; `let weak = 3` is a name), completion
+    offers them after `let` inside a class. Quick fixes (`textDocument/codeAction`): W0050 reference-cycle gives "Make field `f` weak" and
+    "Mark field `f` acyclic" (from the compiler's help lines), a `weak` field with a wrong type (E0008 / S0073) gives "Remove `weak`" and
+    "Make the type `T | None`". W0050 is a native-build lint: for strict files with classes the server also runs `ymm --emit-cpp` (the C++ is
+    discarded) and keeps only that warning.
+  - Every suggestion of the compiler (`= suggestion:` plus the rewritten line, e.g. W0051 `f(a = 1)` -> `f(%a = 1)`, W0044 `const`) is a quick fix.
+  - Named arguments `f(%name = value)`: completion lists `%name` for the parameters not given yet, after a typed `%` (insert `name = `) and at the start of
+    an argument (insert `%name = `, sorted last); works for your own functions and methods, library functions, built-in functions and built-in methods
+    (`"a,b".replace(%old = ...)`). Signature help shows names, types and defaults (`box(w, h = 2, depth: int = 3)`), every overload of a built-in,
+    and the active parameter follows a `%name` or, after named arguments, the next parameter nobody gave. `%` in `a %b` is a modulo and offers nothing.
+    The editor's argument check leaves calls with `%name` to the compiler.
+  - Built-ins from the language's signature rows: `scripts/gen_methods.py` now also writes every global function (`eprint`, `eprintln`, `round`, `abs`,
+    `sorted`, ...) with parameter names, types and defaults, and method rows keep their names (`mutate: bool? = true`; `modify_original` is now `mutate`).
+    A library row with names (`@L.f(a: int, b: str = "x")`) keeps them; rows with types only still get `arg1`, `arg2`.
+  - Codes: the hover table is regenerated (200 codes, W0050, W0051, S0073 included).
 ## Build and test
 
     cmake -S . -B build && nice cmake --build build -j2

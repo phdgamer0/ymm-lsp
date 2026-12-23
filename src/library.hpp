@@ -10,8 +10,15 @@ namespace ymm {
 struct Param {
 	std::string name, type;
 	std::string mods; // "@", "@const ", "$", "const " written before the name
+	std::string defaultText; // `= " "` of a row: the default of an optional parameter (empty: none written)
 	bool optional = false, variadic = false, ref = false; // ref: a `@x` reference out-parameter (the library assigns through it)
 };
+
+// One parameter as a row writes it: `fill: str? = " "`, `*values: any`, `@x: int`. `name` stays empty for a bare type
+// (the older rows of libraries: `float?`), the type is then in `type`.
+Param parseParamText(const std::string &text);
+// The parameters of "a: int, b: str = \",\"" split at the top-level commas (quotes and brackets respected).
+std::vector<std::string> splitParamList(const std::string &list);
 
 struct Callable {
 	std::string name, returns, doc, sig;
