@@ -46,6 +46,13 @@ static bool executable(const std::string &p) {
 	return !p.empty() && stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(p.c_str(), X_OK) == 0;
 }
 
+// yenv's folder: $YENV_HOME, or ~/.yenv (as in yenv and ymm); "" when neither is known
+static std::string yenvDir() {
+	if (const char *y = std::getenv("YENV_HOME")) if (*y) return y;
+	const char *h = std::getenv("HOME");
+	return h && *h ? std::string(h) + "/.yenv" : "";
+}
+
 static std::string inPath(const std::string &name) {
 	if (name.find('/') != std::string::npos) return executable(name) ? name : "";
 	const char *e = std::getenv("PATH");
@@ -67,10 +74,10 @@ std::string findCompiler(const std::string &configured) {
 	}
 	std::string p = inPath("ymm");
 	if (!p.empty()) return p;
-	const char *home = std::getenv("HOME");
-	if (home) {
+	const std::string yenv = yenvDir();
+	if (!yenv.empty()) {
 		for (const char *n : {"ymm", "y_lang_new"}) {
-			std::string c = std::string(home) + "/.yenv/bin/" + n;
+			std::string c = yenv + "/bin/" + n;
 			if (executable(c)) return c;
 		}
 	}
@@ -152,7 +159,7 @@ void Server::scanLibraries() {
 	}
 	for (auto &f : roots)
 		for (const char *sub : {"", "build", "lib", "docs"}) dirs.push_back(sub[0] ? f + "/" + sub : f);
-	if (const char *home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.yenv/lib");
+	if (const std::string yenv = yenvDir(); !yenv.empty()) dirs.push_back(yenv + "/lib");
 	lib_.scan(dirs);
 	lastScan_ = std::chrono::steady_clock::now();
 }
@@ -420,9 +427,9 @@ std::string Server::resolveImportFile(const Doc &d, const std::string &rel) cons
 		fs::path stem = fs::path(rel).stem();
 		for (auto &l : lib_.ymmLibraries())
 			if (l.name == stem.string() || fs::path(l.path).filename() == fs::path(rel).filename()) tries.push_back(l.path);
-		if (const char *home = std::getenv("HOME")) {
-			tries.push_back(fs::path(home) / ".yenv/lib/ymm" / rel);
-			tries.push_back(fs::path(home) / ".yenv/lib/ymm" / stem / rel);
+		if (const std::string yenv = yenvDir(); !yenv.empty()) {
+			tries.push_back(fs::path(yenv) / "lib/ymm" / rel);
+			tries.push_back(fs::path(yenv) / "lib/ymm" / stem / rel);
 		}
 	}
 	for (auto &t : tries)
