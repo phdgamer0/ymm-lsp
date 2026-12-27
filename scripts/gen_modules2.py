@@ -7,6 +7,7 @@
 * classes written in y-- (src/stdymm/*.ymm, exported by src/std_ymm.cpp): Collections.Deque, DefaultDict, OrderedMap,
   CappedList, BitSet, FixedArray, Time.Date, DateTime, TimeDelta and the datetime_* functions, Random.Generator, Process.Child.
 * values: System.stdin / stdout / stderr.
+* the module Types: its `define type` names (src/stdymm/types.ymm) as `types`.
 
 usage: python3 scripts/gen_modules2.py [path/to/y---lang]
 """
@@ -124,6 +125,17 @@ for n, t, d in (('stdin', 'InStream', 'Standard input: `read_line()`, `read()`, 
                 ('stderr', 'OutStream', 'Standard error: `write(str)`, `write_line(str?)`, `flush()`.')):
     if not any(v['name'] == n for v in sysm['values']):
         sysm['values'].append({'name': n, 'type': t, 'doc': d})
+
+# ---- the module Types: the `define type` lines of src/stdymm/types.ymm --------------------------------------------------
+tm = module('Types')
+tm['doc'] = 'Ready-made type names: `import Number, Integral from Types` or `Types.Number`. `Ordered` is a constraint (only in `[T: Ordered]`).'
+tm['types'] = []
+for ln in rd('src', 'stdymm', 'types.ymm').splitlines():
+    mm = re.match(r'^define type (\w+(?:\[[^\]]*\])?)\s*=\s*(.*)$', ln)
+    if mm:
+        rhs = mm.group(2).strip()
+        tm['types'].append({'name': mm.group(1).split('[')[0], 'type': mm.group(1) + ' = ' + rhs,
+                            'doc': ('A constraint: `%s`.' if rhs.startswith('has ') else 'A type name: `%s`.') % rhs})
 
 json.dump(data, open(path, 'w'), indent=1, ensure_ascii=False)
 open(path, 'a').write('\n')

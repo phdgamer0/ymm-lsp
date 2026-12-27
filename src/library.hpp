@@ -57,10 +57,12 @@ struct Module {
 	std::vector<ValueDef> values;
 	std::vector<EnumDef> enums;
 	std::vector<ClassDef> classes;
+	std::vector<ValueDef> typeNames; // `define type` names of a module (Types): type = the right side
 	const Callable *function(const std::string &n) const;
 	const ClassDef *cls(const std::string &n) const;
 	const EnumDef *enumDef(const std::string &n) const;
 	const ValueDef *value(const std::string &n) const;
+	const ValueDef *typeName(const std::string &n) const;
 };
 
 // a method of a built-in value: one overload; types use variables T K V U W bound from the receiver pattern

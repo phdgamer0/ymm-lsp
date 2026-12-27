@@ -1663,11 +1663,16 @@
    "values": [],
    "signatures": [
     "@Random.RandFloat() -> float",
-    "@Random.RandChoice(items: iter[T]) -> T",
+    "@Random.RandChoice(items: cont[T]) -> T",
+    "@Random.RandChoice(items: str) -> str",
     "@Random.Sample(items: set[T], k: int) -> set[T]",
     "@Random.Sample(items: str, k: int) -> str",
     "@Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]",
-    "@Random.Sample(items: iter[T], k: int) -> list[T]",
+    "@Random.Sample(items: list[T], k: int) -> list[T]",
+    "@Random.Sample(items: set[T], k: int) -> set[T]",
+    "@Random.Sample(items: tuple[T, ...], k: int) -> tuple[T, ...]",
+    "@Random.Sample(items: cont[T], k: int) -> list[T]",
+    "@Random.Sample(items: str, k: int) -> str",
     "@Random.Seed(seed: int) -> None",
     "@Random.Shuffle(items: list[T]) -> list[T]",
     "@Random.Shuffle(items: str) -> str",
@@ -3836,6 +3841,69 @@
     "@Ffi.write_float64(ptr: ptr, offset: int, value: float64) -> None",
     "@Ffi.read_ptr(ptr: ptr, offset: int) -> ptr",
     "@Ffi.write_ptr(ptr: ptr, offset: int, value: ptr) -> None"
+   ]
+  },
+  {
+   "module": "Types",
+   "doc": "Ready-made type names: `import Number, Integral from Types` or `Types.Number`. `Ordered` is a constraint (only in `[T: Ordered]`).",
+   "functions": [],
+   "values": [],
+   "types": [
+    {
+     "name": "Integral",
+     "type": "Integral = int | bigint | int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | byte",
+     "doc": "A type name: `int | bigint | int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | byte`."
+    },
+    {
+     "name": "Floating",
+     "type": "Floating = float | float32 | float64",
+     "doc": "A type name: `float | float32 | float64`."
+    },
+    {
+     "name": "Number",
+     "type": "Number = Integral | Floating",
+     "doc": "A type name: `Integral | Floating`."
+    },
+    {
+     "name": "Signed",
+     "type": "Signed = int | bigint | int8 | int16 | int32 | int64 | float | float32 | float64",
+     "doc": "A type name: `int | bigint | int8 | int16 | int32 | int64 | float | float32 | float64`."
+    },
+    {
+     "name": "Unsigned",
+     "type": "Unsigned = uint8 | uint16 | uint32 | uint64 | byte",
+     "doc": "A type name: `uint8 | uint16 | uint32 | uint64 | byte`."
+    },
+    {
+     "name": "FixedWidth",
+     "type": "FixedWidth = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | byte | float32 | float64",
+     "doc": "A type name: `int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | byte | float32 | float64`."
+    },
+    {
+     "name": "Scalar",
+     "type": "Scalar = Number | bool | str",
+     "doc": "A type name: `Number | bool | str`."
+    },
+    {
+     "name": "Hashable",
+     "type": "Hashable = Scalar | None",
+     "doc": "A type name: `Scalar | None`."
+    },
+    {
+     "name": "Ordered",
+     "type": "Ordered = has __less__",
+     "doc": "A constraint: `has __less__`."
+    },
+    {
+     "name": "Iterable",
+     "type": "Iterable[T] = list[T] | set[T] | tuple[T, ...] | vector[T]",
+     "doc": "A type name: `list[T] | set[T] | tuple[T, ...] | vector[T]`."
+    },
+    {
+     "name": "Collection",
+     "type": "Collection[T] = list[T] | set[T] | vector[T]",
+     "doc": "A type name: `list[T] | set[T] | vector[T]`."
+    }
    ]
   }
  ],
@@ -10824,6 +10892,21 @@
    "code": "W0051",
    "name": "bare-named-argument",
    "doc": "a call of your own function written `f(a = 1)`: a named argument is written `f(%a = 1)`"
+  },
+  {
+   "code": "W0052",
+   "name": "float-int-lookup",
+   "doc": "a list[float] or set[float] searched for an int (`fs.contains(1)`, `1 is in fs`): `1 === 1.0` is false, so it never matches (strict files)"
+  },
+  {
+   "code": "W0053",
+   "name": "hidden-overload",
+   "doc": "a subclass defines a method that has several overloads in its parent: the overloads it does not redefine are hidden"
+  },
+  {
+   "code": "W0054",
+   "name": "old-constraint",
+   "doc": "a `#constraint Name = ...` line: `define type Name = ...` is the current spelling (a hint, `ymm fix` rewrites it)"
   },
   {
    "code": "S0001",

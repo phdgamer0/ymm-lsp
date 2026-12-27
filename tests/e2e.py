@@ -631,6 +631,68 @@ c = labels(request("textDocument/completion", td("wk.ymm", 4, at(cls, 4, "let ")
 check({"weak", "acyclic"} <= set(c), "`weak` and `acyclic` are offered after `let` inside a class")
 c = labels(request("textDocument/completion", td("na.ymm", 11, at(na, 11, "let "))))
 check("acyclic" not in c, "... but not after `let` outside a class")
+# ---- type names (language of 2026-12-27): define type, not, the module Types, names from other files ----
+open(os.path.join(tmp, "shapes_types.ymm"), "w").write("#module shapes_types\ndefine type Size = int | float\n#private:\ndefine type Hidden = int\n")
+tn = ('#mode=strict\n'                                                          # 0
+      'import Number from Types\n'                                              # 1
+      'import Size from "shapes_types.ymm"\n'                                   # 2
+      '#constraint Old = has __plus__\n'                                        # 3
+      'define type Num = int | float\n'                                         # 4
+      'define type Table[V] = dict[str, list[V]]\n'                             # 5
+      'define function tw[T: Num](const x: T) -> T: { return x + x }\n'         # 6
+      'define function sh[T: not int](const x: T) -> string: { return string(x) }\n'  # 7
+      'define function main() -> None: {\n'                                     # 8
+      '   let a: Num = 3\n'                                                     # 9
+      '   let s: Size = 2\n'                                                    # 10
+      '   let n: Number = 1\n'                                                  # 11
+      '   let t: Table[int] = {"a": [1]}\n'                                     # 12
+      '   let u: \n'                                                            # 13
+      '   println(tw(a), sh("x"), s, n, t)\n'                                   # 14
+      '}\n')
+dn = ('define type Num = int | float\n'                                         # 0
+      'define type Names = list[str]\n'                                         # 1
+      'define function f(x: Num) -> Num: { return x }\n'                        # 2
+      'define function main(): {\n'                                             # 3
+      '   f(2.5)\n'                                                             # 4
+      '   let q: Num = 1.5\n'                                                   # 5
+      '   println(q)\n'                                                         # 6
+      '}\n')
+open_doc("tn.ymm", tn)
+open_doc("dn.ymm", dn)
+names = {s["name"]: s for s in request("textDocument/documentSymbol", {"textDocument": {"uri": uri("tn.ymm")}})["result"]}
+check({"Num", "Table", "tw", "main"} <= set(names) and names["Num"]["kind"] == 11, "document symbols list `define type` names (kind Interface)")
+d = request("textDocument/definition", td("tn.ymm", 9, at(tn, 9, "let a: N")))["result"]
+check(d and d["range"]["start"]["line"] == 4 and d["uri"] == uri("tn.ymm"), "go to definition of a type name in an annotation")
+d = request("textDocument/definition", td("tn.ymm", 6, at(tn, 6, "[T: N")))["result"]
+check(d and d["range"]["start"]["line"] == 4, "go to definition of a type name used as a constraint")
+d = request("textDocument/definition", td("tn.ymm", 10, at(tn, 10, "let s: Si")))["result"]
+check(d and d["uri"] == uri("shapes_types.ymm") and d["range"]["start"]["line"] == 1, "go to definition of a type name imported from a file")
+h = request("textDocument/hover", td("tn.ymm", 9, at(tn, 9, "let a: N")))["result"]
+check(h and "define type Num = int | float" in h["contents"]["value"], "hover on a type name shows its definition")
+h = request("textDocument/hover", td("tn.ymm", 1, at(tn, 1, "import Num")))["result"]
+check(h and "Integral | Floating" in h["contents"]["value"], "hover on a name imported from Types (%s)" % (h and h["contents"]["value"][:60]))
+c = labels(request("textDocument/completion", td("tn.ymm", 13, at(tn, 13, "let u: "))))
+check({"Num", "Table", "Number", "Size", "int"} <= set(c) and "Hidden" not in c, "completion in a type position: own, imported and Types names (%s)" % [x for x in c if x[0].isupper()][:8])
+tm = tn.replace("   let u: \n", "   let u: Types.\n").replace("import Number from Types\n", "import Number from Types\nimport Types\n")
+open_doc("tm.ymm", tm)
+c = labels(request("textDocument/completion", td("tm.ymm", 14, at(tm, 14, "let u: Types."))))
+check({"Number", "Integral", "Iterable", "Ordered"} <= set(c) and "Number" in c, "`Types.` lists the type names of the module")
+c = labels(request("textDocument/completion", td("tn.ymm", 8, 0)))
+check("define type" in c, "snippet `define type`")
+d = wait_diag(uri("dn.ymm"), lambda d: True)
+check(d is not None and not any("must be" in x["message"] for x in d), "no false argument error for a parameter typed with a `define type` name (%s)" % [x["message"][:50] for x in d or []])
+V7 = HAVE_COMPILER and subprocess.run([env["YMM"], "explain", "W0054"], capture_output=True).returncode == 0
+if V7:
+    open_doc("tc.ymm", tn.replace("   let u: \n", ""))  # the same program without the unfinished line
+    d = wait_diag(uri("tc.ymm"), lambda d: any(x.get("code") == "W0054" for x in d), timeout=20)
+    check(d is not None and not any(x["severity"] == 1 for x in d), "the new syntax gives no compiler error (%s)" % [(x.get("code"), x["range"]["start"]["line"]) for x in d or []])
+    w = [x for x in d or [] if x.get("code") == "W0054"]
+    acts = request("textDocument/codeAction", {"textDocument": {"uri": uri("tc.ymm")}, "range": w[0]["range"], "context": {"diagnostics": [w[0]]}})["result"] if w else []
+    check(any(a["title"] == "Write `define type`" and a["edit"]["changes"][uri("tc.ymm")][0]["newText"] == "define type Old = has __plus__" for a in acts), "W0054 old-constraint has a quick fix (%s)" % [a["title"] for a in acts])
+else:
+    print("skip W0054 checks: the compiler does not know the v7 syntax")
+h = request("textDocument/hover", td("tn.ymm", 3, 3))["result"]
+check(h and "define type" in h["contents"]["value"], "hover on #constraint names the new spelling")
 request("shutdown", None)
 notify("exit", None)
 try: code = proc.wait(timeout=5)

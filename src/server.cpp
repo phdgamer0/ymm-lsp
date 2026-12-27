@@ -215,6 +215,29 @@ static std::vector<std::string> typeAlternatives(const std::string &t) {
 	return out;
 }
 
+// a `define type` name (written here, imported by name, from `Types`, qualified by a file import): the editor does not expand it, so it takes anything
+static bool isTypeNameText(const Doc &d, const std::string &alt) {
+	std::string a = alt;
+	size_t b = a.find_first_not_of(" @$"), cut = a.find_first_of("[(");
+	a = b == std::string::npos ? "" : a.substr(b, cut == std::string::npos ? std::string::npos : cut - b);
+	while (!a.empty() && a.back() == ' ') a.pop_back();
+	if (a.compare(0, 6, "const ") == 0) a = a.substr(6);
+	size_t dot = a.find('.');
+	if (dot != std::string::npos) { // `m.Size` after `import "m.ymm"`, `Types.Number`
+		std::string q = a.substr(0, dot);
+		for (auto &im : d.imports)
+			if (im.names.empty() && !im.star && (im.module == q || fs::path(im.module).stem() == q)) return im.isFile || q == "Types";
+		return false;
+	}
+	for (auto &sy : d.syms)
+		if (sy.kind == SymKind::TypeName && sy.name == a) return true;
+	for (auto &im : d.imports) {
+		if (std::find(im.names.begin(), im.names.end(), a) != im.names.end() && (im.isFile || im.module == "Types")) return true;
+		if (im.star && (im.isFile || im.module == "Types")) return true; // names unknown here: leave the check to the compiler
+	}
+	return false;
+}
+
 // false only when the argument's type is known and none of the parameter's types takes it
 static bool accepts(const Library &lib, const Resolver &r, const Doc &d, const Target &arg, const std::string &param) {
 	if (param.empty() || param.find("function(") == 0) return true;
@@ -245,6 +268,7 @@ static bool accepts(const Library &lib, const Resolver &r, const Doc &d, const T
 		return false;
 	};
 	for (auto &alt : typeAlternatives(param)) {
+		if (isTypeNameText(d, alt)) return true;
 		std::string b = typeBase(alt);
 		if (b.empty() || b == "any" || b == "NoType" || b == "object") return true;
 		for (auto &n : argNames)
@@ -506,7 +530,7 @@ static json item(const std::string &label, int kind, const std::string &detail =
 	return j;
 }
 enum { KMethod = 2, KFunction = 3, KField = 5, KVariable = 6, KClass = 7, KModule = 9, KEnum = 13, KKeyword = 14, KSnippet = 15,
-	KEnumMember = 20, KConstant = 21 };
+	KEnumMember = 20, KConstant = 21, KInterface = 8 };
 
 static json snippet(const std::string &label, const std::string &text, const std::string &detail) {
 	json j = item(label, KSnippet, detail);
@@ -640,6 +664,7 @@ static void addMembers(json &out, const Target &t, const Doc &d, const Resolver 
 	case Target::ModuleT:
 		for (auto &f : t.mod->functions) add(callItem(f.name, KFunction, f.label(), f.doc, f));
 		for (auto &v : t.mod->values) add(item(v.name, KConstant, v.type, v.doc));
+		for (auto &v : t.mod->typeNames) add(item(v.name, KInterface, "type name", v.doc));
 		for (auto &e : t.mod->enums) add(item(e.name, KEnum, "enum", e.doc));
 		for (auto &c : t.mod->classes) add(c.hasCtor ? callItem(c.name, KClass, c.ctor.label(), c.doc, c.ctor) : item(c.name, KClass, "class", c.doc));
 		break;
@@ -803,12 +828,24 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 		}
 		for (auto &sy : d.syms)
 			if (sy.kind == SymKind::Class && sy.owner < 0) addT(item(sy.name, sy.isEnum ? KEnum : KClass, sy.isEnum ? "enum" : "class", sy.detail));
+		for (auto &sy : d.syms)
+			if (sy.kind == SymKind::TypeName && sy.owner < 0) addT(item(sy.name, KInterface, "type name", sy.detail));
 		for (auto *m : r.importedModules(off)) addT(item(m->name, KModule, "module", m->doc));
+		for (auto &im : d.imports) { // type names of other files: `import Size from "shapes.ymm"`
+			if (!im.isFile) continue;
+			std::string path = resolveImportFile(d, im.module);
+			const Doc *w = path.empty() ? nullptr : loadFile(path);
+			if (!w) continue;
+			for (auto &sy : w->syms)
+				if (sy.kind == SymKind::TypeName && sy.owner < 0 && !sy.isPrivate && (im.star || std::find(im.names.begin(), im.names.end(), sy.name) != im.names.end()))
+					addT(item(sy.name, KInterface, "type name", sy.detail));
+		}
 		for (auto &im : d.imports) { // classes and enums that came in by name: `import Window from Raylib`
 			const Module *m = im.isFile ? nullptr : lib_.find(im.module);
 			if (!m) continue;
 			for (auto &c : m->classes) if (im.star || std::find(im.names.begin(), im.names.end(), c.name) != im.names.end()) addT(item(c.name, KClass, m->name + "." + c.name, c.doc));
 			for (auto &e : m->enums) if (im.star || std::find(im.names.begin(), im.names.end(), e.name) != im.names.end()) addT(item(e.name, KEnum, m->name + "." + e.name, e.doc));
+			for (auto &v : m->typeNames) if (im.star || std::find(im.names.begin(), im.names.end(), v.name) != im.names.end()) addT(item(v.name, KInterface, "define type " + m->name + "." + v.type, v.doc));
 		}
 		addT(item("None", KKeyword, "type", "The type of None: `T | None` makes T optional."));
 		return out;
@@ -825,7 +862,7 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 			Target mt = t;
 			json all = json::array();
 			addMembers(all, mt, d, &r, &lib_);
-			for (auto &j : all) if (j["kind"] == KClass || j["kind"] == KEnum) out.push_back(j);
+			for (auto &j : all) if (j["kind"] == KClass || j["kind"] == KEnum || j["kind"] == KInterface) out.push_back(j);
 			return out;
 		}
 		addMembers(out, t, d, &r, &lib_);
@@ -850,7 +887,7 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 		bool visible = s.owner < 0 && s.kind != SymKind::Method;
 		if (!visible && fn >= 0 && s.owner == fn) visible = true;
 		if (!visible) continue;
-		int k = s.kind == SymKind::Function ? KFunction : s.kind == SymKind::Class ? KClass : KVariable;
+		int k = s.kind == SymKind::Function ? KFunction : s.kind == SymKind::Class ? KClass : s.kind == SymKind::TypeName ? KInterface : KVariable;
 		if (k == KFunction) add(callItem(s.name, k, s.detail, "", symCallable(s)));
 		else add(item(s.name, k, s.detail));
 	}
@@ -874,6 +911,7 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 	// snippets first: they win over the plain keyword of the same label
 	add(snippet("define function", "define function ${1:name}(${2}): {\n\t$0\n}", "function definition"));
 	add(snippet("define class", "define class ${1:Name}: {\n\t#public:\n\t\tdefine function __construct__(${2}): {\n\t\t\t$0\n\t\t}\n\t#private:\n\t#protected:\n}", "class definition"));
+	add(snippet("define type", "define type ${1:Name} = ${2:int | float}", "a name for a type (or a constraint: `has ...`, `not ...`)"));
 	add(snippet("for", "for ${1:i} in ${2:items} do: {\n\t$0\n}", "for loop"));
 	add(snippet("while", "while ${1:condition} do: {\n\t$0\n}", "while loop"));
 	add(snippet("if", "if ${1:condition}: {\n\t$0\n}", "if statement"));
@@ -896,10 +934,10 @@ json Server::completionItems(const Doc &d, int line, int col16) {
 		const Doc *w = path.empty() ? nullptr : loadFile(path);
 		if (!w) continue;
 		for (auto &sy : w->syms) {
-			if (sy.owner >= 0 || sy.isPrivate || !(sy.kind == SymKind::Function || sy.kind == SymKind::Class || sy.kind == SymKind::Variable)) continue;
+			if (sy.owner >= 0 || sy.isPrivate || !(sy.kind == SymKind::Function || sy.kind == SymKind::Class || sy.kind == SymKind::Variable || sy.kind == SymKind::TypeName)) continue;
 			if (!im.star && !im.names.empty() && std::find(im.names.begin(), im.names.end(), sy.name) == im.names.end()) continue;
 			if (sy.kind == SymKind::Function) add(callItem(sy.name, KFunction, sy.detail, "from " + im.module, symCallable(sy)));
-			else add(item(sy.name, sy.kind == SymKind::Class ? KClass : KVariable, sy.detail, "from " + im.module));
+			else add(item(sy.name, sy.kind == SymKind::Class ? KClass : sy.kind == SymKind::TypeName ? KInterface : KVariable, sy.detail, "from " + im.module));
 		}
 	}
 	for (auto &b : lib_.builtinFns()) {
@@ -1002,7 +1040,7 @@ json Server::hover(const Doc &d, int line, int col16) {
 		if ((tk.text == "module" || tk.text == "constraint") && idx >= 1 && d.code[idx - 1].is("#") && d.code[idx - 1].end == tk.offset) {
 			t = Target(); t.kind = Target::KeywordT; t.name = tk.text; t.text = "#" + tk.text;
 			t.doc = tk.text == "module" ? "Module pragma, in the head of the file: `#module [name]`. The file is imported (`import f from \"m.ymm\"`), never run, so it needs no `main`. Names after a top-level `#private:` line are hidden from importers (`#public:` shows them again); a module imports only its public names (ModuleError otherwise)."
-			                            : "Named constraint: `#constraint Num = has __plus__, __minus__` then `define function f[T: Num](...)`. Checked at every instantiation (S0047 names the missing method).";
+			                            : "Named constraint: `#constraint Num = has __plus__, __minus__` then `define function f[T: Num](...)`. Checked at every instantiation (S0047 names the missing method). Old spelling: write `define type Num = has __plus__ and __minus__` (hint W0054, `ymm fix` rewrites it).";
 		}
 		// `weak` and `acyclic` are modifiers only in `let weak self.x`, anywhere else they are names
 		if ((tk.text == "weak" || tk.text == "acyclic") && idx >= 1 && d.code[idx - 1].is("let") && idx + 2 < (int)d.code.size() &&
@@ -1386,6 +1424,7 @@ json Server::semanticTokens(const Doc &d) {
 			case SymKind::Function: type = STFunction; break;
 			case SymKind::Method: type = STMethod; break;
 			case SymKind::Class: type = s.isEnum ? STEnum : STClass; break;
+			case SymKind::TypeName: type = STType; break;
 			case SymKind::Param: type = STParameter; break;
 			case SymKind::Variable: type = STVariable; break;
 			case SymKind::EnumMember: type = STEnumMember; mods = SMReadonly; break;
@@ -1526,7 +1565,7 @@ json Server::definition(const Doc &d, int line, int col16) {
 			const Doc *w = path.empty() ? nullptr : loadFile(path);
 			if (!w) continue;
 			for (auto &s : w->syms)
-				if (s.owner < 0 && !s.isPrivate && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable))
+				if (s.owner < 0 && !s.isPrivate && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable || s.kind == SymKind::TypeName))
 					return loc(*w, s.line, s.col, s.endCol, w->uri);
 		}
 	}
@@ -1534,7 +1573,7 @@ json Server::definition(const Doc &d, int line, int col16) {
 		for (const Doc *w : workspaceDocs()) {
 			if (w->uri == d.uri) continue;
 			for (auto &s : w->syms)
-				if (s.owner < 0 && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable))
+				if (s.owner < 0 && s.name == chain[0] && (s.kind == SymKind::Function || s.kind == SymKind::Class || s.kind == SymKind::Variable || s.kind == SymKind::TypeName))
 					return loc(*w, s.line, s.col, s.endCol, w->uri);
 		}
 	}
@@ -1564,6 +1603,7 @@ static int lspKind(SymKind k, bool isEnum = false) {
 	case SymKind::Function: return 12;
 	case SymKind::Class: return isEnum ? 10 : 5;
 	case SymKind::Method: return 6;
+	case SymKind::TypeName: return 11; // Interface
 	case SymKind::Field: return 8;
 	case SymKind::EnumMember: return 22;
 	default: return 13;

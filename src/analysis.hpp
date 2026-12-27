@@ -7,7 +7,7 @@
 
 namespace ymm {
 
-enum class SymKind { Function, Class, Method, Field, EnumMember, Variable, Param };
+enum class SymKind { Function, Class, Method, Field, EnumMember, Variable, Param, TypeName }; // TypeName: `define type Name[P] = ...`
 
 struct Sym {
 	SymKind kind;

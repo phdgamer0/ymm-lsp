@@ -222,6 +222,11 @@ struct Extractor {
 				d.syms[s].isEnum = parent == "Enum";
 				d.syms[s].bodyOpen = body;
 				if (body >= 0) pending[body] = s;
+			} else if (w == "define" && is(i + 1, "type") && isId(i + 2) && (is(i + 3, "=") || is(i + 3, "["))) {
+				// `define type Name[P] = right side`: one line, a name for a type or a constraint
+				int e = i + 3;
+				while (e < n && t[e].line == t[i].line) e++;
+				addSym(SymKind::TypeName, i + 2, textBetween(i, e), i);
 			} else if (w == "let") {
 				int k = i + 1;
 				while (is(k, "const") || is(k, "private") || is(k, "public") || is(k, "protected") || is(k, "cached")) k++;
@@ -451,6 +456,7 @@ Target Resolver::member(const Target &base, const std::string &name) const {
 		if (auto *f = m->function(name)) { t.kind = Target::FunctionT; t.fn = f; t.doc = f->doc; t.text = f->label(m->name); }
 		else if (auto *c = m->cls(name)) { t.kind = Target::ClassRef; t.cls = c; t.doc = c->doc; t.text = "class " + m->name + "." + c->name; }
 		else if (auto *e = m->enumDef(name)) { t.kind = Target::EnumT; t.en = e; t.doc = e->doc; t.text = "enum " + m->name + "." + e->name; }
+		else if (auto *tn = m->typeName(name)) { t.kind = Target::ValueT; t.val = tn; t.doc = tn->doc; t.text = "define type " + m->name + "." + tn->type; }
 		else if (auto *v = m->value(name)) { t.kind = Target::ValueT; t.val = v; t.doc = v->doc; t.text = m->name + "." + v->name + (v->type.empty() ? "" : ": " + v->type); }
 		break;
 	}
@@ -1470,6 +1476,8 @@ Target Resolver::resolve(const std::vector<std::string> &chain, int tokIdx, int 
 		else { asLocal(l); }
 	} else if (const Sym *g = doc.findTop(SymKind::Class, a)) {
 		cur.kind = Target::ClassRef; cur.localClass = doc.findClass(a); cur.name = a; cur.text = g->detail;
+	} else if (const Sym *g = doc.findTop(SymKind::TypeName, a)) { // a `define type` name: hover and definition
+		cur.kind = Target::LocalSymT; cur.localSym = (int)(g - &doc.syms[0]); cur.text = g->detail; cur.name = a;
 	} else if (const Sym *f = doc.findTop(SymKind::Function, a)) {
 		cur.kind = Target::LocalSymT; cur.localSym = (int)(f - &doc.syms[0]); cur.text = f->detail; cur.name = a;
 	} else if (const Sym *v = doc.findTop(SymKind::Variable, a)) {

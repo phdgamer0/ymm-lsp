@@ -232,6 +232,8 @@ std::unique_ptr<Module> Library::parseModule(const std::string &text, const std:
 	if (m->doc.empty()) m->doc = str(j, "description");
 	m->source = source;
 	m->functions = parseCallables(j, "functions");
+	if (j.contains("types") && j["types"].is_array())
+		for (auto &v : j["types"]) m->typeNames.push_back({str(v, "name"), str(v, "type"), str(v, "doc"), false});
 	if (j.contains("values") && j["values"].is_array())
 		for (auto &v : j["values"]) m->values.push_back({str(v, "name"), str(v, "type"), str(v, "doc"), false});
 	if (j.contains("enums") && j["enums"].is_array())
@@ -290,6 +292,10 @@ const ClassDef *Module::cls(const std::string &n) const {
 }
 const EnumDef *Module::enumDef(const std::string &n) const {
 	for (auto &m : enums) if (m.name == n) return &m;
+	return nullptr;
+}
+const ValueDef *Module::typeName(const std::string &n) const {
+	for (auto &m : typeNames) if (m.name == n) return &m;
 	return nullptr;
 }
 const ValueDef *Module::value(const std::string &n) const {

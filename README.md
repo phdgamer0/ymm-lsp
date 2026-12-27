@@ -158,3 +158,14 @@ Analysis is token based, not a parser: type inference follows initialisers, anno
 narrowing is read from `if x is T` headers and `as` bindings (no `or`/`not`, no flow after the block); no rename. Full-document sync
 (incremental changes are accepted too). Imports of `.ymm` files give names, signatures and definitions, not types of their results.
 Closure capture lists `<<a, @b>>` and `skip` get no special help. `import "m.ymm"` (namespace form) gives no `m.` member completion, only the named imports do. Generic instances `m.Stack[int]`, `has` constraints and `select` arms are not analysed (the compiler reports them).
+
+- New in the language of 2026-12-27 (type names, docs/generics.md "Version 7"; the version number is not bumped):
+  - `define type Name[P] = ...` (top level, one line): document symbols (kind Interface), go to definition and hover (own file, and names
+    that `import Size from "m.ymm"` brings in), completion in a type position (own names, imported names, `Types` names, `Types.` lists them),
+    semantic token `type`, snippet `define type`. `[T: not int]` and the rest of the text are left to the compiler.
+  - The module `Types` (Integral, Floating, Number, Signed, Unsigned, FixedWidth, Scalar, Hashable, Ordered, Iterable, Collection): `scripts/gen_modules2.py`
+    reads `src/stdymm/types.ymm` into the module's `types` list; hover shows the definition.
+  - The editor's argument check (dynamic files) takes a parameter typed with a type name as "any" (it used to report `must be Num, not float`).
+  - W0052, W0053 and W0054 are in the hover table; the compiler's `= suggestion:` of W0054 (`#constraint` -> `define type`) is a quick fix.
+  - Limits: names written below their use or inside `m.Name` (namespace import) get no hover; the right side of a type name is not expanded (no
+    type-based completion on a variable typed `Num`).

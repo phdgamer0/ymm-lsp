@@ -274,7 +274,20 @@ static void newSyntaxTests() {
 	CHECK(tq.kind == Target::ObjectT && tq.name == "A");
 }
 
+static void typeNameTests() {
+	Doc d;
+	d.update("define type Num = int | float\ndefine type Table[V] = dict[str, list[V]]\nlet type = 1\ndefine function type(): { return 2 }\n");
+	auto *n = d.findTop(SymKind::TypeName, "Num");
+	CHECK(n && n->line == 0 && n->detail == "define type Num = int | float");
+	CHECK(d.findTop(SymKind::TypeName, "Table") != nullptr);
+	CHECK(d.findTop(SymKind::TypeName, "type") == nullptr); // `let type` and `define function type` are ordinary names
+	Library lib;
+	auto *m = lib.find("Types");
+	CHECK(m && m->typeName("Number") && m->typeName("Ordered") && !m->typeName("Nope"));
+}
+
 int main() {
+	typeNameTests();
 	tokenizerTests();
 	newSyntaxTests();
 	diagTests();
