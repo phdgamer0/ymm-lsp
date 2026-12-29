@@ -200,7 +200,7 @@
    "doc": "Largest of the arguments, or of one collection.",
    "sigs": [
     "max(a: int, b: int, c: int?) -> int",
-    "max(a: str, b: str) -> str",
+    "max(a: int | float, b: int | float) -> int | float",
     "max(items: iter[int]) -> int"
    ]
   },
@@ -210,7 +210,7 @@
    "doc": "Smallest of the arguments, or of one collection.",
    "sigs": [
     "min(a: int, b: int, c: int?) -> int",
-    "min(a: str, b: str) -> str",
+    "min(a: int | float, b: int | float) -> int | float",
     "min(items: iter[int]) -> int"
    ]
   },
@@ -1681,7 +1681,7 @@
    "classes": [
     {
      "name": "Generator",
-     "doc": "Random.Generator(seed): a random number generator with its own state, apart from the global Random.Seed.",
+     "doc": "",
      "methods": [
       {
        "name": "mix",
@@ -1795,6 +1795,88 @@
        "doc": ""
       },
       {
+       "name": "normal",
+       "params": [
+        {
+         "name": "mean",
+         "type": "float",
+         "optional": true
+        },
+        {
+         "name": "sd",
+         "type": "float",
+         "optional": true
+        }
+       ],
+       "returns": "float",
+       "doc": ""
+      },
+      {
+       "name": "exponential",
+       "params": [
+        {
+         "name": "rate",
+         "type": "float",
+         "optional": true
+        }
+       ],
+       "returns": "float",
+       "doc": ""
+      },
+      {
+       "name": "bernoulli",
+       "params": [
+        {
+         "name": "p",
+         "type": "float",
+         "optional": false
+        }
+       ],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "poisson",
+       "params": [
+        {
+         "name": "lam",
+         "type": "float",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "weighted_index",
+       "params": [
+        {
+         "name": "weights",
+         "type": "list[float]",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "sample_indices",
+       "params": [
+        {
+         "name": "n",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "k",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "list[int]",
+       "doc": ""
+      },
+      {
        "name": "copy",
        "params": [],
        "returns": "Generator",
@@ -1825,6 +1907,16 @@
       {
        "name": "s3",
        "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "spare",
+       "type": "float",
+       "doc": ""
+      },
+      {
+       "name": "has_spare",
+       "type": "bool",
        "doc": ""
       }
      ],
@@ -2238,6 +2330,106 @@
      "returns": "DateTime",
      "doc": "",
      "sig": ""
+    },
+    {
+     "name": "timedelta_parse",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      }
+     ],
+     "returns": "TimeDelta",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "zone_utc",
+     "params": [],
+     "returns": "Zone",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "zone_local",
+     "params": [],
+     "returns": "Zone",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "zone_posix",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      }
+     ],
+     "returns": "Zone",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "zone_dirs",
+     "params": [],
+     "returns": "list[str]",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "datetime_zoned",
+     "params": [
+      {
+       "name": "z",
+       "type": "Zone",
+       "optional": false
+      },
+      {
+       "name": "year",
+       "type": "int",
+       "optional": false
+      },
+      {
+       "name": "month",
+       "type": "int",
+       "optional": false
+      },
+      {
+       "name": "day",
+       "type": "int",
+       "optional": false
+      },
+      {
+       "name": "hour",
+       "type": "int",
+       "optional": true
+      },
+      {
+       "name": "minute",
+       "type": "int",
+       "optional": true
+      },
+      {
+       "name": "second",
+       "type": "int",
+       "optional": true
+      },
+      {
+       "name": "micro",
+       "type": "int",
+       "optional": true
+      },
+      {
+       "name": "pick",
+       "type": "int",
+       "optional": true
+      }
+     ],
+     "returns": "DateTime",
+     "doc": "",
+     "sig": ""
     }
    ],
    "values": [],
@@ -2366,6 +2558,63 @@
      "name": "DateTime",
      "doc": "",
      "methods": [
+      {
+       "name": "set_zone",
+       "params": [
+        {
+         "name": "z",
+         "type": "Zone",
+         "optional": false
+        },
+        {
+         "name": "off_s",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "abbr",
+         "type": "str",
+         "optional": false
+        },
+        {
+         "name": "dst",
+         "type": "bool",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "in_zone",
+       "params": [
+        {
+         "name": "z",
+         "type": "Zone",
+         "optional": false
+        }
+       ],
+       "returns": "DateTime",
+       "doc": ""
+      },
+      {
+       "name": "zone_name",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "abbreviation",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "is_dst",
+       "params": [],
+       "returns": "bool",
+       "doc": ""
+      },
       {
        "name": "wall_micros",
        "params": [],
@@ -2515,6 +2764,26 @@
        "name": "offset",
        "type": "int",
        "doc": ""
+      },
+      {
+       "name": "offset_s",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "zone",
+       "type": "Zone | None",
+       "doc": ""
+      },
+      {
+       "name": "abbr",
+       "type": "str",
+       "doc": ""
+      },
+      {
+       "name": "dst",
+       "type": "bool",
+       "doc": ""
       }
      ],
      "constructor": {
@@ -2604,6 +2873,12 @@
        "params": [],
        "returns": "TimeDelta",
        "doc": ""
+      },
+      {
+       "name": "to_text",
+       "params": [],
+       "returns": "str",
+       "doc": ""
       }
      ],
      "properties": [
@@ -2650,6 +2925,235 @@
       "returns": "object",
       "doc": ""
      }
+    },
+    {
+     "name": "Zone",
+     "doc": "",
+     "methods": [
+      {
+       "name": "parse",
+       "params": [
+        {
+         "name": "d",
+         "type": "bytes",
+         "optional": false
+        },
+        {
+         "name": "name",
+         "type": "str",
+         "optional": false
+        }
+       ],
+       "returns": "None",
+       "doc": ""
+      },
+      {
+       "name": "header",
+       "params": [
+        {
+         "name": "d",
+         "type": "bytes",
+         "optional": false
+        },
+        {
+         "name": "pos",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "name",
+         "type": "str",
+         "optional": false
+        }
+       ],
+       "returns": "list[int]",
+       "doc": ""
+      },
+      {
+       "name": "name",
+       "params": [],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "find",
+       "params": [
+        {
+         "name": "t",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "info_at",
+       "params": [
+        {
+         "name": "us",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "tuple[int, str, bool]",
+       "doc": ""
+      },
+      {
+       "name": "offset_at",
+       "params": [
+        {
+         "name": "us",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "abbreviation_at",
+       "params": [
+        {
+         "name": "us",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "str",
+       "doc": ""
+      },
+      {
+       "name": "is_dst_at",
+       "params": [
+        {
+         "name": "us",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "bool",
+       "doc": ""
+      },
+      {
+       "name": "change_between",
+       "params": [
+        {
+         "name": "lo",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "hi",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "candidates",
+       "params": [
+        {
+         "name": "ws",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "list[int]",
+       "doc": ""
+      },
+      {
+       "name": "kind_of",
+       "params": [
+        {
+         "name": "wall_us",
+         "type": "int",
+         "optional": false
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      },
+      {
+       "name": "instant_of",
+       "params": [
+        {
+         "name": "wall_us",
+         "type": "int",
+         "optional": false
+        },
+        {
+         "name": "pick",
+         "type": "int",
+         "optional": true
+        }
+       ],
+       "returns": "int",
+       "doc": ""
+      }
+     ],
+     "properties": [
+      {
+       "name": "zname",
+       "type": "str",
+       "doc": ""
+      },
+      {
+       "name": "times",
+       "type": "list[int]",
+       "doc": ""
+      },
+      {
+       "name": "kinds",
+       "type": "list[int]",
+       "doc": ""
+      },
+      {
+       "name": "t_off",
+       "type": "list[int]",
+       "doc": ""
+      },
+      {
+       "name": "t_dst",
+       "type": "list[bool]",
+       "doc": ""
+      },
+      {
+       "name": "t_abbr",
+       "type": "list[str]",
+       "doc": ""
+      },
+      {
+       "name": "before",
+       "type": "int",
+       "doc": ""
+      },
+      {
+       "name": "rule",
+       "type": "PosixRule",
+       "doc": ""
+      }
+     ],
+     "constructor": {
+      "name": "Zone",
+      "params": [
+       {
+        "name": "name",
+        "type": "str",
+        "optional": true
+       }
+      ],
+      "returns": "object",
+      "doc": ""
+     }
+    },
+    {
+     "name": "Pick",
+     "doc": "what to do with a wall-clock time that has no instant (the clock skipped it) or two (the clock ran it twice); see Zone.instant_of (the parameters take the number: Pick.EARLIER is 0, the default)",
+     "methods": [],
+     "properties": []
     }
    ]
   },
@@ -3842,6 +4346,98 @@
     "@Ffi.read_ptr(ptr: ptr, offset: int) -> ptr",
     "@Ffi.write_ptr(ptr: ptr, offset: int, value: ptr) -> None"
    ]
+  },
+  {
+   "module": "Strings",
+   "doc": "",
+   "functions": [
+    {
+     "name": "replace_many",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      },
+      {
+       "name": "pairs",
+       "type": "dict[str, str]",
+       "optional": false
+      }
+     ],
+     "returns": "str",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "split_any",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      },
+      {
+       "name": "seps",
+       "type": "str",
+       "optional": false
+      },
+      {
+       "name": "skip_empty",
+       "type": "bool",
+       "optional": true
+      }
+     ],
+     "returns": "list[str]",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "split_nonempty",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "optional": false
+      },
+      {
+       "name": "sep",
+       "type": "str",
+       "optional": false
+      }
+     ],
+     "returns": "list[str]",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "longest_common_prefix",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[str]",
+       "optional": false
+      }
+     ],
+     "returns": "str",
+     "doc": "",
+     "sig": ""
+    },
+    {
+     "name": "longest_common_suffix",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[str]",
+       "optional": false
+      }
+     ],
+     "returns": "str",
+     "doc": "",
+     "sig": ""
+    }
+   ],
+   "values": []
   },
   {
    "module": "Types",
@@ -5883,7 +6479,7 @@
     "params": [
      "fn: function[(T) -> bool]"
     ],
-    "returns": "int",
+    "returns": "T | None",
     "mutates": false
    },
    {
@@ -5963,20 +6559,10 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "init: U",
-     "fn: function[(U, T) -> U]"
+     "fn: function[(U, T) -> U]",
+     "init: U"
     ],
     "returns": "U",
-    "mutates": false
-   },
-   {
-    "recv": "seq[T]",
-    "name": "reduce",
-    "params": [
-     "init: function[(T, T) -> T]",
-     "fn: T"
-    ],
-    "returns": "T",
     "mutates": false
    },
    {
@@ -6263,7 +6849,16 @@
     "recv": "list[T]",
     "name": "extend",
     "params": [
-     "items: iter[T]"
+     "items: cont[T]"
+    ],
+    "returns": "self",
+    "mutates": true
+   },
+   {
+    "recv": "list[T]",
+    "name": "extend",
+    "params": [
+     "items: vector[T]"
     ],
     "returns": "self",
     "mutates": true
@@ -6982,7 +7577,7 @@
     "recv": "range",
     "name": "step",
     "params": [],
-    "returns": "int",
+    "returns": "int | float",
     "mutates": false
    },
    {
@@ -8894,7 +9489,7 @@
     "params": [
      "fn: function[(T) -> bool]"
     ],
-    "returns": "int",
+    "returns": "T | None",
     "mutates": false
    },
    {
@@ -8974,20 +9569,10 @@
     "recv": "seq[T]",
     "name": "reduce",
     "params": [
-     "init: U",
-     "fn: function[(U, T) -> U]"
+     "fn: function[(U, T) -> U]",
+     "init: U"
     ],
     "returns": "U",
-    "mutates": false
-   },
-   {
-    "recv": "seq[T]",
-    "name": "reduce",
-    "params": [
-     "init: function[(T, T) -> T]",
-     "fn: T"
-    ],
-    "returns": "T",
     "mutates": false
    },
    {
