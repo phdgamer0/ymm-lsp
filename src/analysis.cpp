@@ -1216,7 +1216,7 @@ Target Resolver::certainVarType(const std::string &name, int useIdx, int depth) 
 			}
 			if (p >= 0 && c[p].is("for") && c[k + 1].is("in")) { declared = true; agreed = elemType(exprType(k + 2, -1, depth + 1)); if (agreed.kind == Target::None) return none; continue; }
 			if (!(c[k + 1].is("=") || c[k + 1].is(":=") || c[k + 1].is("+=") || c[k + 1].is("-=") || c[k + 1].is("*=") || c[k + 1].is("/=") || c[k + 1].is("//=") || c[k + 1].is("%=") || c[k + 1].is("**="))) {
-				if (isLet) { declared = true; return none; } // let x without a value
+				if (isLet) return none; // let x without a value
 				continue;
 			}
 			if (!c[k + 1].is("=") && !c[k + 1].is(":=")) return none; // x += ...: leave it to the language
@@ -1400,8 +1400,8 @@ Target Resolver::typeOfVariable(const std::string &name, int tokIdx, int depth) 
 		}
 		// for name in expr
 		if (i > 0 && c[i - 1].is("for") && c[e].is("in")) {
-			Target b; b.kind = Target::PrimT; b.name = "int";
-			if (e + 1 < (int)c.size() && c[e + 1].is("range")) return b;
+			Target num; num.kind = Target::PrimT; num.name = "int";
+			if (e + 1 < (int)c.size() && c[e + 1].is("range")) return num;
 			return elemType(exprType(e + 1, -1, depth + 1));
 		}
 		if (!c[e].is("=") && !c[e].is(":=")) continue;
@@ -1476,8 +1476,8 @@ Target Resolver::resolve(const std::vector<std::string> &chain, int tokIdx, int 
 		else { asLocal(l); }
 	} else if (const Sym *g = doc.findTop(SymKind::Class, a)) {
 		cur.kind = Target::ClassRef; cur.localClass = doc.findClass(a); cur.name = a; cur.text = g->detail;
-	} else if (const Sym *g = doc.findTop(SymKind::TypeName, a)) { // a `define type` name: hover and definition
-		cur.kind = Target::LocalSymT; cur.localSym = (int)(g - &doc.syms[0]); cur.text = g->detail; cur.name = a;
+	} else if (const Sym *t = doc.findTop(SymKind::TypeName, a)) { // a `define type` name: hover and definition
+		cur.kind = Target::LocalSymT; cur.localSym = (int)(t - &doc.syms[0]); cur.text = t->detail; cur.name = a;
 	} else if (const Sym *f = doc.findTop(SymKind::Function, a)) {
 		cur.kind = Target::LocalSymT; cur.localSym = (int)(f - &doc.syms[0]); cur.text = f->detail; cur.name = a;
 	} else if (const Sym *v = doc.findTop(SymKind::Variable, a)) {

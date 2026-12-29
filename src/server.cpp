@@ -600,7 +600,7 @@ static ArgInfo argInfo(const Doc &d, int open, int off) {
 	a.curNamed = cur.size() >= 2 && d.code[cur[0]].is("%") && d.code[cur[1]].kind == Tok::Ident;
 	if (a.curNamed) a.curName = d.code[cur[1]].text;
 	a.percent = !cur.empty() && d.code[cur[0]].is("%");
-	size_t word = (cur.size() >= 1 && d.code[cur.back()].kind == Tok::Ident && d.code[cur.back()].end >= off) ? 1 : 0;
+	size_t word = (!cur.empty() && d.code[cur.back()].kind == Tok::Ident && d.code[cur.back()].end >= off) ? 1 : 0;
 	a.atStart = cur.empty() || (a.percent && cur.size() <= 1 + word) || (!a.percent && cur.size() == 1 && word == 1);
 	return a;
 }
@@ -1253,7 +1253,7 @@ json Server::codeActions(const Doc &d, const json &context) {
 				if (!std::regex_search(n, m, fld)) continue;
 				bool weak = n.find("let weak ") != std::string::npos, acyc = n.find("let acyclic ") != std::string::npos;
 				if (!weak && !acyc) continue;
-				std::string cls = m[1], field = m[2];
+				std::string field = m[2];
 				std::regex decl("\\blet\\s+(?:(?:const|public|private|protected|cached)\\s+)*self\\." + field + "\\b");
 				int fl = -1;
 				if (m[3].matched) fl = std::atoi(m[3].str().c_str()) - 1;

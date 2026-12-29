@@ -70,14 +70,14 @@ Param parseParamText(const std::string &text) {
 
 std::string Callable::label(const std::string &qualifier) const {
 	std::string s = qualifier.empty() ? name : qualifier + "." + name;
-	s += "(";
+	s += '(';
 	for (size_t i = 0; i < params.size(); i++) {
 		if (i) s += ", ";
 		s += params[i].mods + (params[i].variadic ? "*" : "") + params[i].name + (params[i].optional && !params[i].variadic && params[i].defaultText.empty() ? "?" : "");
 		if (!params[i].type.empty()) s += ": " + params[i].type;
 		if (!params[i].defaultText.empty()) s += " = " + params[i].defaultText;
 	}
-	s += ")";
+	s += ')';
 	if (!returns.empty()) s += " -> " + returns;
 	return s;
 }

@@ -212,7 +212,7 @@ static void newSyntaxTests() {
 	CHECK(lib.find("Collections") && lib.find("Collections")->cls("Deque") && lib.find("Collections")->cls("Deque")->method("push_back") && lib.find("Collections")->function("counter"));
 	CHECK(lib.find("Time") && lib.find("Time")->cls("DateTime") && lib.find("Time")->cls("TimeDelta") && lib.find("Time")->function("datetime_now"));
 	CHECK(lib.find("Random") && lib.find("Random")->cls("Generator") && lib.find("Random")->cls("Generator")->hasCtor);
-	for (const char *m : {"Hash", "Encoding", "Csv", "Json", "Itertools", "Ffi"}) CHECK(lib.find(m) && !lib.find(m)->functions.empty());
+	for (const char *name : {"Hash", "Encoding", "Csv", "Json", "Itertools", "Ffi"}) CHECK(lib.find(name) && !lib.find(name)->functions.empty());
 	CHECK(lib.find("Os")->function("Walk") && lib.find("Os")->function("Glob") && lib.find("Os")->function("MTime") && lib.find("Os")->function("Run") && lib.find("Os")->function("Exists"));
 	CHECK(lib.find("Regex")->function("span") && lib.find("Math")->function("Isqrt") && lib.find("System")->value("stdout"));
 
@@ -228,11 +228,11 @@ static void newSyntaxTests() {
 
 	// `#module` files and their `#private:` names
 	{
-		Doc m;
-		m.update("#mode=strict\n#module geo\n#public:\ndefine function a() -> int: { return 1 }\n#private:\ndefine function b() -> int: { return 2 }\n");
-		CHECK(m.isModule && m.moduleName == "geo");
+		Doc geo;
+		geo.update("#mode=strict\n#module geo\n#public:\ndefine function a() -> int: { return 1 }\n#private:\ndefine function b() -> int: { return 2 }\n");
+		CHECK(geo.isModule && geo.moduleName == "geo");
 		bool aPub = false, bPriv = false;
-		for (auto &y : m.syms) { aPub |= y.name == "a" && !y.isPrivate; bPriv |= y.name == "b" && y.isPrivate; }
+		for (auto &y : geo.syms) { aPub |= y.name == "a" && !y.isPrivate; bPriv |= y.name == "b" && y.isPrivate; }
 		CHECK(aPub && bPriv);
 		Doc n;
 		n.update("#module\ndefine function c() -> int: { return 1 }\n");
