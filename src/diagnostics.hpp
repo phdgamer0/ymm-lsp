@@ -19,7 +19,7 @@ struct Diag {
 std::vector<Diag> parseDiagnostics(const std::string &output);
 
 // Compile `text` with `compiler`. The buffer is written to a temporary directory; entries of `docDir`
-// are symlinked there so relative imports work, and nothing lands in the user's tree.
+// are linked there (symlinks; hard links and junctions on Windows) so relative imports work, and nothing lands in the user's tree.
 // `baseName` is the file name shown in messages. Returns false if the compiler could not be run.
 bool compileBuffer(const std::string &compiler, const std::string &docDir, const std::string &baseName, const std::string &text,
 	std::string &output, const std::vector<std::string> &flags = {}, bool emitCpp = false);
@@ -27,6 +27,9 @@ bool compileBuffer(const std::string &compiler, const std::string &docDir, const
 
 // `ymm explain CODE` output ("" if unavailable). Cached.
 std::string explainCode(const std::string &compiler, const std::string &code);
+
+// One argument of a Windows command line, quoted where needed.
+std::string quoteArg(const std::string &a);
 
 // Run a command, capture stdout+stderr, kill after timeoutMs. Returns false if it could not be started.
 bool runCommand(const std::vector<std::string> &argv, const std::string &cwd, std::string &out, int timeoutMs);

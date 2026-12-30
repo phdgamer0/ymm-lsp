@@ -7,8 +7,10 @@
 #include <regex>
 #include <set>
 #include <sstream>
+#ifndef _WIN32
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 #ifndef YMM_LSP_VERSION
 #define YMM_LSP_VERSION "0.3.0"
@@ -19,7 +21,7 @@ namespace fs = std::filesystem;
 
 // ---- small helpers ---------------------------------------------------------------------------------
 
-std::string uriToPath(const std::string &uri) {
+std::string uriToPath(const std::string &uri, bool windows) {
 	if (uri.rfind("file://", 0) != 0) return "";
 	std::string p = uri.substr(7), out;
 	for (size_t i = 0; i < p.size(); i++) {
@@ -28,38 +30,95 @@ std::string uriToPath(const std::string &uri) {
 			i += 2;
 		} else out += p[i];
 	}
+	if (!windows) return out;
+	// file:///c%3A/Users/x is C:\Users\x (VS Code writes a lower-case drive and %3A); file://host/share/x is \\host\share\x
+	if (out.rfind("localhost/", 0) == 0) out.erase(0, 9);
+	if (out.size() >= 3 && out[0] == '/' && std::isalpha((unsigned char)out[1]) && out[2] == ':') {
+		out.erase(0, 1);
+		out[0] = (char)std::toupper((unsigned char)out[0]);
+	} else if (!out.empty() && out[0] != '/') out = "//" + out;
+	std::replace(out.begin(), out.end(), '/', '\\');
 	return out;
 }
 
-std::string pathToUri(const std::string &path) {
+std::string pathToUri(const std::string &path, bool windows) {
 	static const char *hex = "0123456789ABCDEF";
-	std::string out = "file://";
-	for (unsigned char c : path) {
+	std::string out = "file://", q = path;
+	if (windows) { // the spelling VS Code uses, so that an open document and a location we report are the same string
+		std::replace(q.begin(), q.end(), '\\', '/');
+		if (q.size() >= 2 && std::isalpha((unsigned char)q[0]) && q[1] == ':') q = "/" + std::string(1, (char)std::tolower((unsigned char)q[0])) + q.substr(1);
+		else if (q.rfind("//", 0) == 0) q.erase(0, 2); // \\host\share: the host is the URI's authority
+	}
+	for (unsigned char c : q) {
 		if (std::isalnum(c) || c == '/' || c == '-' || c == '_' || c == '.' || c == '~') out += (char)c;
 		else { out += '%'; out += hex[c >> 4]; out += hex[c & 15]; }
 	}
 	return out;
 }
 
-static bool executable(const std::string &p) {
+// how paths and URIs are compared: Windows paths ignore case and take both slashes; elsewhere the text itself
+// shortcut: only ASCII letters are folded, use CharLowerBuffW when somebody opens one file under two spellings of an accented name
+static std::string pathKey(std::string p) {
+#ifdef _WIN32
+	for (auto &c : p) c = c == '/' ? '\\' : (char)std::tolower((unsigned char)c);
+#endif
+	return p;
+}
+static std::string docKey(const std::string &uri) {
+#ifdef _WIN32
+	std::string p = uriToPath(uri);
+	if (!p.empty()) return pathKey(p);
+#endif
+	return uri;
+}
+
+#ifdef _WIN32
+static const char kListSep = ';';
+static const std::string kSlashes = "/\\";
+#else
+static const char kListSep = ':';
+static const std::string kSlashes = "/";
+#endif
+
+// `p` itself if it is a program we can run; on Windows also `p` + ".exe"; "" otherwise
+static std::string asExecutable(const std::string &p) {
+	if (p.empty()) return "";
+#ifdef _WIN32
+	std::error_code ec;
+	for (const std::string &c : {p, p + ".exe"}) {
+		fs::path f(c);
+		std::string e = f.extension().string();
+		for (auto &ch : e) ch = (char)std::tolower((unsigned char)ch);
+		if ((e == ".exe" || e == ".com") && fs::is_regular_file(f, ec)) return c;
+	}
+	return "";
+#else
 	struct stat st;
-	return !p.empty() && stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(p.c_str(), X_OK) == 0;
+	return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(p.c_str(), X_OK) == 0 ? p : "";
+#endif
 }
 
 // yenv's folder: $YENV_HOME, or ~/.yenv (as in yenv and ymm); "" when neither is known
 static std::string yenvDir() {
 	if (const char *y = std::getenv("YENV_HOME")) if (*y) return y;
 	const char *h = std::getenv("HOME");
+#ifdef _WIN32
+	if (const char *u = std::getenv("USERPROFILE")) if (*u) h = u; // as in yenv: USERPROFILE first on Windows
+#endif
 	return h && *h ? std::string(h) + "/.yenv" : "";
 }
 
 static std::string inPath(const std::string &name) {
-	if (name.find('/') != std::string::npos) return executable(name) ? name : "";
+	if (name.find_first_of(kSlashes) != std::string::npos || (kListSep == ';' && name.find(':') != std::string::npos)) return asExecutable(name);
 	const char *e = std::getenv("PATH");
 	std::stringstream ss(e ? e : "");
 	std::string dir;
-	while (std::getline(ss, dir, ':'))
-		if (!dir.empty() && executable(dir + "/" + name)) return dir + "/" + name;
+	while (std::getline(ss, dir, kListSep)) {
+		if (dir.size() >= 2 && dir.front() == '"' && dir.back() == '"') dir = dir.substr(1, dir.size() - 2); // Windows allows quotes in PATH
+		if (dir.empty()) continue;
+		std::string c = asExecutable(dir + "/" + name);
+		if (!c.empty()) return c;
+	}
 	return "";
 }
 
@@ -77,8 +136,8 @@ std::string findCompiler(const std::string &configured) {
 	const std::string yenv = yenvDir();
 	if (!yenv.empty()) {
 		for (const char *n : {"ymm", "y_lang_new"}) {
-			std::string c = yenv + "/bin/" + n;
-			if (executable(c)) return c;
+			std::string c = asExecutable(yenv + "/bin/" + n);
+			if (!c.empty()) return c;
 		}
 	}
 	return "";
@@ -111,7 +170,7 @@ void Server::notify(const std::string &method, const json &params) {
 }
 
 Doc *Server::doc(const std::string &uri) {
-	auto it = docs_.find(uri);
+	auto it = docs_.find(docKey(uri));
 	return it == docs_.end() ? nullptr : it->second.get();
 }
 
@@ -149,12 +208,12 @@ void Server::scanLibraries() {
 	if (const char *e = std::getenv("YMM_LIB_PATH")) {
 		std::stringstream ss(e);
 		std::string d;
-		while (std::getline(ss, d, ':')) dirs.push_back(d);
+		while (std::getline(ss, d, kListSep)) dirs.push_back(d);
 	}
 	// the places `import` and the strict checker look: ./, build/ (relative to the program), then the workspace's own lib and docs
 	std::set<std::string> roots(folders_.begin(), folders_.end());
 	for (auto &p : docs_) {
-		std::string path = uriToPath(p.first);
+		std::string path = p.second->path;
 		if (!path.empty()) roots.insert(fs::path(path).parent_path().string());
 	}
 	for (auto &f : roots)
@@ -168,7 +227,7 @@ void Server::scanLibraries() {
 
 void Server::scheduleDiagnostics(const std::string &uri, bool immediately) {
 	auto now = std::chrono::steady_clock::now();
-	due_[uri] = immediately ? now : now + std::chrono::milliseconds(400);
+	due_[docKey(uri)] = immediately ? now : now + std::chrono::milliseconds(400);
 }
 
 json Server::toLspDiag(const Doc &d, const Diag &g) const {
@@ -421,7 +480,7 @@ void Server::publishDiagnostics(Doc &d) {
 		}
 		arr.push_back(toLspDiag(d, g));
 	}
-	diags_[d.uri] = diags;
+	diags_[docKey(d.uri)] = diags;
 	notify("textDocument/publishDiagnostics", {{"uri", d.uri}, {"version", d.version}, {"diagnostics", arr}});
 }
 
@@ -443,7 +502,7 @@ std::chrono::steady_clock::time_point Server::runDue() {
 std::string Server::resolveImportFile(const Doc &d, const std::string &rel) const {
 	std::error_code ec;
 	std::vector<fs::path> tries;
-	if (!rel.empty() && rel[0] == '/') tries.push_back(rel);
+	if (!rel.empty() && (rel[0] == '/' || fs::path(rel).is_absolute())) tries.push_back(rel);
 	else {
 		if (!d.path.empty()) tries.push_back(fs::path(d.path).parent_path() / rel);
 		for (auto &f : folders_) tries.push_back(fs::path(f) / rel);
@@ -463,7 +522,7 @@ std::string Server::resolveImportFile(const Doc &d, const std::string &rel) cons
 
 const Doc *Server::loadFile(const std::string &path) {
 	for (auto &p : docs_)
-		if (uriToPath(p.first) == path) return p.second.get();
+		if (pathKey(p.second->path) == pathKey(path)) return p.second.get();
 	std::error_code ec;
 	auto mt = (long long)fs::last_write_time(path, ec).time_since_epoch().count();
 	auto &c = fileCache_[path];
@@ -982,7 +1041,7 @@ static std::string fenced(const std::string &code, const char *lang = "ymm") { r
 
 std::string Server::explainFor(const Doc &d, int line, int col) const {
 	std::string code;
-	auto it = diags_.find(d.uri);
+	auto it = diags_.find(docKey(d.uri));
 	if (it != diags_.end())
 		for (auto &g : it->second) // every diagnostic under the cursor (a lint and an error may share a spot)
 			if (g.line == line && col >= g.col && col <= g.col + std::max(g.length, 1) && code.find(g.code) == std::string::npos)
@@ -1220,7 +1279,7 @@ json Server::signatureHelp(const Doc &d, int line, int col16) {
 
 json Server::codeActions(const Doc &d, const json &context) {
 	json out = json::array();
-	auto it = diags_.find(d.uri);
+	auto it = diags_.find(docKey(d.uri));
 	if (it == diags_.end() || !context.contains("diagnostics")) return out;
 	std::set<std::string> seen;
 	auto lineStr = [&](int l) { return l >= 0 && l < (int)d.lineStarts.size() ? d.lineText(l) : std::string(); };
@@ -1635,7 +1694,7 @@ std::vector<const Doc *> Server::workspaceDocs() {
 	std::set<std::string> openPaths;
 	for (auto &p : docs_) {
 		v.push_back(p.second.get());
-		openPaths.insert(uriToPath(p.first));
+		openPaths.insert(pathKey(p.second->path));
 	}
 	static const std::set<std::string> skip = {"node_modules", "build", "third_party", "out", "dist"};
 	int count = 0;
@@ -1650,7 +1709,7 @@ std::vector<const Doc *> Server::workspaceDocs() {
 			}
 			if (it->path().extension() != ".ymm") continue;
 			std::string path = it->path().string();
-			if (openPaths.count(path)) continue;
+			if (openPaths.count(pathKey(path))) continue;
 			count++;
 			auto mt = (long long)fs::last_write_time(it->path(), ec).time_since_epoch().count();
 			auto &c = fileCache_[path];
@@ -1739,7 +1798,7 @@ void Server::handle(const json &msg) {
 			exit_ = true;
 		} else if (method == "workspace/didChangeConfiguration") {
 			if (params.contains("settings")) applySettings(params["settings"]);
-			for (auto &p : docs_) scheduleDiagnostics(p.first, true);
+			for (auto &p : docs_) scheduleDiagnostics(p.second->uri, true);
 		} else if (method == "textDocument/didOpen") {
 			auto &td = params["textDocument"];
 			auto d = std::make_unique<Doc>();
@@ -1749,7 +1808,7 @@ void Server::handle(const json &msg) {
 			d->update(td.value("text", ""));
 			std::string uri = d->uri;
 			std::string dir = d->path.empty() ? "" : fs::path(d->path).parent_path().string();
-			docs_[uri] = std::move(d);
+			docs_[docKey(uri)] = std::move(d);
 			// libraries may have been installed since the last scan, or sit next to a file in a new folder
 			if (std::chrono::steady_clock::now() - lastScan_ > std::chrono::seconds(3) || (!dir.empty() && scannedDirs_.insert(dir).second)) scanLibraries();
 			scheduleDiagnostics(uri, true);
@@ -1772,9 +1831,9 @@ void Server::handle(const json &msg) {
 			scheduleDiagnostics(params["textDocument"]["uri"].get<std::string>(), true);
 		} else if (method == "textDocument/didClose") {
 			std::string uri = params["textDocument"]["uri"].get<std::string>();
-			docs_.erase(uri);
-			due_.erase(uri);
-			diags_.erase(uri);
+			docs_.erase(docKey(uri));
+			due_.erase(docKey(uri));
+			diags_.erase(docKey(uri));
 			notify("textDocument/publishDiagnostics", {{"uri", uri}, {"diagnostics", json::array()}});
 		} else if (method == "textDocument/completion") {
 			reply(id, onDoc([&](const Doc &d, int l, int c) { return completion(d, l, c); }));

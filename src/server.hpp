@@ -23,8 +23,14 @@ struct Settings {
 	bool release = false;              // --release: warnings are errors
 };
 
-std::string uriToPath(const std::string &uri);
-std::string pathToUri(const std::string &path);
+#ifdef _WIN32
+inline constexpr bool kWindows = true;
+#else
+inline constexpr bool kWindows = false;
+#endif
+// `windows` is a parameter so that the unit test checks both spellings on every system
+std::string uriToPath(const std::string &uri, bool windows = kWindows);
+std::string pathToUri(const std::string &path, bool windows = kWindows);
 std::string findCompiler(const std::string &configured); // "" when none
 
 class Server {

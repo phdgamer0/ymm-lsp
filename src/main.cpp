@@ -2,12 +2,20 @@
 #include "server.hpp"
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <iostream>
 #include <mutex>
 #include <thread>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#define strncasecmp _strnicmp
+#else
+#include <strings.h>
 #include <unistd.h>
+#endif
 
 #ifndef YMM_LSP_VERSION
 #define YMM_LSP_VERSION "0.1.0"
@@ -63,6 +71,11 @@ int main(int argc, char **argv) {
 			return 0;
 		}
 
+#ifdef _WIN32
+	// Content-Length counts bytes: text mode would turn every \n into \r\n (and stop at Ctrl-Z)
+	_setmode(_fileno(stdin), _O_BINARY);
+	_setmode(_fileno(stdout), _O_BINARY);
+#endif
 	std::mutex m;
 	std::condition_variable cv;
 	std::deque<json> queue;

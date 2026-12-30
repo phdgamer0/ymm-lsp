@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """End-to-end test: drives build/ymm-lsp over stdio. usage: e2e.py [path-to-ymm-lsp]
 Env: YMM (compiler; default: the repo's build), RAYLIB_DOCS (dir with raylib.json)."""
-import json, os, subprocess, sys, tempfile, threading, queue, time
+import json, os, subprocess, sys, tempfile, threading, queue, time, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BIN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "build", "ymm-lsp")
-DEFAULT_YMM = "/home/phd/Desktop/CppStuff/Projects/y--lang/y---lang/build/release/ymm"
-RAYLIB = os.environ.get("RAYLIB_DOCS", "/home/phd/Desktop/CppStuff/Projects/y--lang/y-lib-raylib/docs")
+# the other repositories are expected next to this one (../../y---lang, ../../y-lib-raylib), as in a checkout of all of them
+SIBLINGS = os.path.join(HERE, "..", "..")
+EXE = ".exe" if os.name == "nt" else ""
+DEFAULT_YMM = os.path.join(SIBLINGS, "y---lang", "build", "release", "ymm" + EXE)
+RAYLIB = os.environ.get("RAYLIB_DOCS", os.path.join(SIBLINGS, "y-lib-raylib", "docs"))
+if not os.path.exists(os.path.join(RAYLIB, "raylib.json")):
+    print("skipped: no raylib.json in %s (set RAYLIB_DOCS)" % RAYLIB)
+    sys.exit(77)
 
 env = dict(os.environ, YMM_LIB_PATH=RAYLIB)
 if "YMM" not in env and os.path.exists(DEFAULT_YMM):
@@ -65,8 +71,16 @@ def wait_diag(uri, pred=lambda d: True, timeout=15):
         pending.append(m)
     return None
 
-tmp = tempfile.mkdtemp()
-def uri(name): return "file://" + os.path.join(tmp, name)
+tmp = os.path.realpath(tempfile.mkdtemp(dir=os.environ.get("E2E_DIR")))  # realpath: no 8.3 short names on Windows; E2E_DIR: documents on another drive than the server's temporary folder
+def furi(path):
+    # file URI as VS Code writes it: every other letter as %XX, file:///c%3A/Users/x on Windows
+    if os.name == "nt": path = "/" + path[0].lower() + path[1:].replace("\\", "/")
+    return "file://" + urllib.parse.quote(path)
+def uri(name): return furi(os.path.join(tmp, name))
+def write_file(path, text):
+    with open(path, "w", newline="\n", encoding="utf-8") as f: f.write(text)
+def read_file(path):
+    with open(path, encoding="utf-8") as f: return f.read()
 def open_doc(name, text):
     notify("textDocument/didOpen", {"textDocument": {"uri": uri(name), "languageId": "ymm", "version": 1, "text": text}})
 def td(name, line, ch): return {"textDocument": {"uri": uri(name)}, "position": {"line": line, "character": ch}}
@@ -75,7 +89,7 @@ def labels(res):
     if isinstance(items, dict): items = items.get("items", [])
     return [i["label"] for i in items or []]
 
-r = request("initialize", {"processId": os.getpid(), "rootUri": "file://" + tmp, "capabilities": {}, "initializationOptions": {"ymm": {"diagnostics": {"onType": True}}}})
+r = request("initialize", {"processId": os.getpid(), "rootUri": furi(tmp), "capabilities": {}, "initializationOptions": {"ymm": {"diagnostics": {"onType": True}}}})
 caps = r["result"]["capabilities"]
 check(all(k in caps for k in ("completionProvider", "hoverProvider", "signatureHelpProvider", "definitionProvider", "documentSymbolProvider", "workspaceSymbolProvider")), "initialize advertises the features")
 notify("initialized", {})
@@ -208,14 +222,14 @@ check(toks.get((4, "w")) == "parameter" and toks.get((4, "println")) == "functio
 # formatting: indentation by brackets and #public:, settings from ymm.json
 proj = os.path.join(tmp, "proj"); os.makedirs(proj, exist_ok=True)
 messy = 'define class A: {\n#public:\ndefine function f(a,b): {\nif a: {\nreturn b   \n}\n}\n}\n\n\n\n\nlet s = "keep   ,x"\n'
-notify("textDocument/didOpen", {"textDocument": {"uri": "file://" + proj + "/f.ymm", "languageId": "ymm", "version": 1, "text": messy}})
-ed = request("textDocument/formatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
+notify("textDocument/didOpen", {"textDocument": {"uri": furi(proj) + "/f.ymm", "languageId": "ymm", "version": 1, "text": messy}})
+ed = request("textDocument/formatting", {"textDocument": {"uri": furi(proj) + "/f.ymm"}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
 want4 = 'define class A: {\n    #public:\n        define function f(a, b): {\n            if a: {\n                return b\n            }\n        }\n}\n\n\nlet s = "keep   ,x"\n'
 check(ed and ed[0]["newText"] == want4, "formatting with the editor's tab size")
-open(os.path.join(proj, "ymm.json"), "w").write('{"project": {"name": "p"}, "format": {"indent_size": 3, "max_blank_lines": 1}}')
-ed = request("textDocument/formatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
+write_file(os.path.join(proj, "ymm.json"), '{"project": {"name": "p"}, "format": {"indent_size": 3, "max_blank_lines": 1}}')
+ed = request("textDocument/formatting", {"textDocument": {"uri": furi(proj) + "/f.ymm"}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
 check(ed and ed[0]["newText"] == want4.replace("    ", "   ").replace("}\n\n\nlet", "}\n\nlet"), "formatting reads indent_size and max_blank_lines from ymm.json")
-ed = request("textDocument/rangeFormatting", {"textDocument": {"uri": "file://" + proj + "/f.ymm"}, "range": {"start": {"line": 4, "character": 0}, "end": {"line": 5, "character": 0}}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
+ed = request("textDocument/rangeFormatting", {"textDocument": {"uri": furi(proj) + "/f.ymm"}, "range": {"start": {"line": 4, "character": 0}, "end": {"line": 5, "character": 0}}, "options": {"tabSize": 4, "insertSpaces": True}})["result"]
 check(ed and ed[0]["newText"].split("\n")[4] == "            return b" and ed[0]["newText"].split("\n")[3] == "if a: {", "range formatting touches only its lines")
 
 # parameters with @ / @const in front and a default in parentheses after the type
@@ -477,7 +491,7 @@ toks = request("textDocument/semanticTokens/full", {"textDocument": {"uri": uri(
 check(len(toks) % 5 == 0 and len(toks) > 0, "semantic tokens for a file with macros and types")
 
 # --- language of 2026-12: modules, concurrency, FFI, native types, new library modules ------------------------
-open(os.path.join(tmp, "geo.ymm"), "w").write('#mode=strict\n#module geo\n#public:\ndefine function area(const w: int, const h: int) -> int: { return w * h }\n#private:\ndefine function helper() -> int: { return 1 }\n')
+write_file(os.path.join(tmp, "geo.ymm"), '#mode=strict\n#module geo\n#public:\ndefine function area(const w: int, const h: int) -> int: { return w * h }\n#private:\ndefine function helper() -> int: { return 1 }\n')
 src = '#mode=strict\nimport * from "geo.ymm"\ndefine function main() -> None: {\n   let n := 1\n   \n}\n'
 open_doc("usegeo.ymm", src)
 c = labels(request("textDocument/completion", td("usegeo.ymm", 4, 3)))
@@ -508,12 +522,19 @@ if HAVE_COMPILER:
     open_doc("s63.ymm", '#mode=strict\ndefine function main() -> None: {\n   let n: int = 4\n   let a: stack_array[int, n] = [1, 2, 3, 4]\n   println(a)\n}\n')
     d = wait_diag(uri("s63.ymm"), lambda d: len(d) > 0)
     check(d is not None and any(x.get("code") == "S0063" for x in d), "a new S-code arrives as a diagnostic (%s)" % [x.get("code") for x in d or []])
-    open_doc("new_syntax.ymm", open(os.path.join(HERE, "fixtures", "new_syntax.ymm")).read())
+    open_doc("new_syntax.ymm", read_file(os.path.join(HERE, "fixtures", "new_syntax.ymm")))
     d = wait_diag(uri("new_syntax.ymm"), lambda d: True)
     check(d is not None and not any(x["severity"] == 1 for x in d), "fixtures/new_syntax.ymm (generics, spawn, select, extern, span, Collections, Json) has no error (%s)" % [x.get("code") for x in d or []])
     open_doc("modok.ymm", '#mode=strict\n#module modok\n#public:\ndefine function f(const x: int) -> int: { return x }\n')
     d = wait_diag(uri("modok.ymm"), lambda d: True)
     check(d == [], "a #module file has no `main` diagnostic (%s)" % d)
+    os.makedirs(os.path.join(tmp, "parts", "deep"))
+    write_file(os.path.join(tmp, "parts", "deep", "util.ymm"), '#mode=strict\n#module util\n#public:\ndefine function twice(const x: int) -> int: { return 2 * x }\n')
+    write_file(os.path.join(tmp, "beside.ymm"), '#mode=strict\n#module beside\n#public:\ndefine function once(const x: int) -> int: { return x }\n')
+    open_doc("usesub.ymm", '#mode=strict\nimport twice from "parts/deep/util.ymm"\nimport once from "beside.ymm"\ndefine function main() -> None: {\n   println(twice(once(4)))\n}\n')
+    d = wait_diag(uri("usesub.ymm"), lambda d: True)
+    check(d == [], "imports from a subfolder and from the file next door are found (%s)" % d)
+    check(os.path.getsize(os.path.join(tmp, "parts", "deep", "util.ymm")) > 0 and os.path.getsize(os.path.join(tmp, "beside.ymm")) > 0, "the check leaves the user's files where they are")
     open_doc("conc.ymm", '#mode=strict\ndefine function w(const n: int) -> int: { return n }\ndefine function main() -> None: {\n   let t := spawn w(2) at low\n   let ch := Channel[int](1)\n   ch.send(1)\n   select: {\n      when ch.recv() as v: { println(v) }\n      after 1.0: { println(0) }\n   }\n   println(t.join())\n}\n')
     d = wait_diag(uri("conc.ymm"), lambda d: True)
     check(d == [], "spawn / select / Channel / `at low` pass through ymm -c without diagnostics (%s)" % d)
@@ -632,7 +653,7 @@ check({"weak", "acyclic"} <= set(c), "`weak` and `acyclic` are offered after `le
 c = labels(request("textDocument/completion", td("na.ymm", 11, at(na, 11, "let "))))
 check("acyclic" not in c, "... but not after `let` outside a class")
 # ---- type names (language of 2026-12-27): define type, not, the module Types, names from other files ----
-open(os.path.join(tmp, "shapes_types.ymm"), "w").write("#module shapes_types\ndefine type Size = int | float\n#private:\ndefine type Hidden = int\n")
+write_file(os.path.join(tmp, "shapes_types.ymm"), "#module shapes_types\ndefine type Size = int | float\n#private:\ndefine type Hidden = int\n")
 tn = ('#mode=strict\n'                                                          # 0
       'import Number from Types\n'                                              # 1
       'import Size from "shapes_types.ymm"\n'                                   # 2

@@ -8,6 +8,10 @@
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
+#ifdef _WIN32
+#define setenv(k, v, o) _putenv_s(k, v)
+#endif
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
@@ -51,6 +55,23 @@ static void diagTests() {
 	auto w = parseDiagnostics("warning[W0051 bare-named-argument]: 'a = ...' names a parameter of 'f'\n --> b.ymm:3:11\n  |\n3 |  f(a = 1)\n  |    ^ x\n"
 		"  = suggestion: write the named argument with %\n3 ~  f(%a = 1)\n\n");
 	CHECK(w.size() == 1 && w[0].code == "W0051" && w[0].fixLine == 2 && w[0].fixText == " f(%a = 1)");
+}
+
+static void windowsOutputTests() {
+	// ymm on Windows: \r\n line ends, a drive letter and backslashes in the "-->" line
+	auto d = parseDiagnostics("error[E0013 NameError]: Undefined variable 'yy'\r\n --> C:\\Users\\x y\\a.ymm:5:12\r\n  |\r\n5 |    println(yy)\r\n  |            ^^\r\n  = help: declare it first\r\n\r\n");
+	CHECK(d.size() == 1 && d[0].file == "C:\\Users\\x y\\a.ymm" && d[0].line == 4 && d[0].col == 11 && d[0].length == 2);
+	CHECK(d.size() == 1 && d[0].message == "Undefined variable 'yy'" && d[0].notes.size() == 1 && d[0].notes[0] == "help: declare it first");
+	CHECK(uriToPath("file:///c%3A/Users/x/a.ymm", true) == "C:\\Users\\x\\a.ymm");
+	CHECK(uriToPath("file:///C:/Users/x%20y/a.ymm", true) == "C:\\Users\\x y\\a.ymm");
+	CHECK(uriToPath("file://server/share/a.ymm", true) == "\\\\server\\share\\a.ymm");
+	CHECK(pathToUri("C:\\Users\\x y\\a.ymm", true) == "file:///c%3A/Users/x%20y/a.ymm");
+	CHECK(pathToUri(uriToPath("file:///C:/Users/a.ymm", true), true) == "file:///c%3A/Users/a.ymm");
+	CHECK(pathToUri("\\\\server\\share\\a.ymm", true) == "file://server/share/a.ymm");
+	CHECK(uriToPath("file:///home/x%20y/a.ymm", false) == "/home/x y/a.ymm");
+	CHECK(pathToUri("/home/x y/a.ymm", false) == "file:///home/x%20y/a.ymm");
+	CHECK(quoteArg("a.ymm") == "a.ymm" && quoteArg("C:\\x\\") == "C:\\x\\" && quoteArg("") == "\"\"");
+	CHECK(quoteArg("C:\\x y\\") == "\"C:\\x y\\\\\"" && quoteArg("a\"b") == "\"a\\\"b\"" && quoteArg("a\\\"b") == "\"a\\\\\\\"b\"");
 }
 
 static void paramTextTests() {
@@ -99,8 +120,8 @@ static bool has(const std::vector<std::string> &v, const std::string &s) { retur
 static void analysisTests() {
 	Server s([](const json &) {});
 	// load the demo module through a temp dir
-	std::string dir = "/tmp/ymm-lsp-unit";
-	std::system(("mkdir -p " + dir).c_str());
+	std::string dir = (std::filesystem::temp_directory_path() / "ymm-lsp-unit").string();
+	std::filesystem::create_directories(dir);
 	{ FILE *f = std::fopen((dir + "/demo.json").c_str(), "w"); std::fputs(kJson, f); std::fclose(f); }
 	setenv("YMM_LIB_PATH", dir.c_str(), 1);
 	s.scanLibraries();
@@ -217,7 +238,7 @@ static void newSyntaxTests() {
 	CHECK(lib.find("Regex")->function("span") && lib.find("Math")->function("Isqrt") && lib.find("System")->value("stdout"));
 
 	{ // the Socket library (0.2.0) ships a plain module description
-		std::ifstream f("/home/phd/Desktop/CppStuff/Projects/y--lang/y-lib-httplib/docs/socket.json");
+		std::ifstream f(std::string(YMM_LSP_SRC_DIR) + "/../y-lib-httplib/docs/socket.json"); // a sibling checkout; skipped when absent
 		if (f) {
 			std::stringstream ss;
 			ss << f.rdbuf();
@@ -291,6 +312,7 @@ int main() {
 	tokenizerTests();
 	newSyntaxTests();
 	diagTests();
+	windowsOutputTests();
 	libraryTests();
 	paramTextTests();
 	analysisTests();

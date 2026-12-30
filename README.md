@@ -119,6 +119,12 @@ Language server for y-- (`.ymm`) over stdio (LSP 3.17, Content-Length framing). 
     python3 tests/e2e.py build/ymm-lsp              # needs YMM (or the repo's ymm) and the y-lib-raylib docs
     YMM_LSP=$PWD/build/ymm-lsp nvim --headless -u tests/nvim/init.lua file.ymm
 
+Windows (Visual Studio 2022 or later, cl): `cmake -S . -B build && cmake --build build --config Release`, then
+`ctest --test-dir build -C Release --output-on-failure` (YMM = path of ymm.exe; RAYLIB_DOCS = folder of raylib.json, else e2e is skipped).
+The server runs `ymm.exe` with a time limit (job object). What lies next to the edited file is linked into the temporary folder: files by hard links
+(on another drive: copies of files up to 1 MiB), folders by junctions. Neither needs Developer Mode.
+Non-ASCII paths need Windows 10 1903 or later (the executable's manifest sets the UTF-8 code page).
+
 `build/ymm-lsp --version` prints `ymm-lsp 0.3.0`.
 
 ## Data it reads

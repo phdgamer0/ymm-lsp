@@ -14,7 +14,8 @@ lang = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, '..', '..', 'y--
 ymm = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser('~/.yenv/bin/ymm')
 
 src = open(os.path.join(lang, 'src', 'strict_sigs.cpp')).read()
-rows = src[src.index('R"ROWS(') + 7: src.index(')ROWS"')]
+# the table is several raw strings side by side (cl refuses one of more than 16,380 bytes): join them all
+rows = ''.join(re.findall(r'R"ROWS\((.*?)\)ROWS"', src, re.S))
 
 # receiver pattern -> the kinds of values it applies to (the LSP's type names)
 KINDS = {'str': ['str'], 'list[T]': ['list'], 'seq[T]': ['list', 'tuple'], 'seq[list[U]]': ['list', 'tuple'],
